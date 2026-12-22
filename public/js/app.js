@@ -31,7 +31,7 @@
       noPermission: 'مش عندك صلاحية لهذا الجزء', low: 'قرب يخلص', ok: 'متاح', out: 'خلص',
       invoiceNo: 'رقم الفاتورة', customerName: 'اسم العميل', creditNeedsCustomer: 'البيع الآجل يحتاج عميل',
       insufficient: 'الكمية غير متاحة في المخزون', added: 'تم', updated: 'تم التحديث', deleted: 'تم الحذف',
-      confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة', branches: 'الفروع', expenses: 'المصروفات', financials: 'القوائم المالية', transfer: 'نقل مخزون', transfers: 'حركات النقل', fromBranch: 'من فرع', toBranch: 'إلى فرع', cash: 'نقدي', cashDrawer: 'الخزنة', expectedDrawer: 'المتوقع في الدرج', cashIn: 'دخل نقدي', cashOut: 'مصروف نقدي', revenue: 'الإيراد الصافي', taxCollected: 'ضريبة محصّلة', discounts: 'خصومات', cogs: 'تكلفة المبيعات', netProfit: 'صافي الربح', expensesTotal: 'إجمالي المصروفات', margin: 'هامش الربح', amount: 'المبلغ', description: 'البيان', addExpense: 'إضافة مصروف', periodFrom: 'من', periodTo: 'إلى', branch: 'الفرع', apply: 'تطبيق', defaultBranch: 'الفرع الافتراضي'
+      confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة', branches: 'الفروع', expenses: 'المصروفات', financials: 'القوائم المالية', transfer: 'نقل مخزون', transfers: 'حركات النقل', fromBranch: 'من فرع', toBranch: 'إلى فرع', cash: 'نقدي', cashDrawer: 'الخزنة', expectedDrawer: 'المتوقع في الدرج', cashIn: 'دخل نقدي', cashOut: 'مصروف نقدي', revenue: 'الإيراد الصافي', taxCollected: 'ضريبة محصّلة', discounts: 'خصومات', cogs: 'تكلفة المبيعات', netProfit: 'صافي الربح', expensesTotal: 'إجمالي المصروفات', margin: 'هامش الربح', amount: 'المبلغ', description: 'البيان', addExpense: 'إضافة مصروف', periodFrom: 'من', periodTo: 'إلى', branch: 'الفرع', apply: 'تطبيق', defaultBranch: 'الفرع الافتراضي', more: 'المزيد', shifts: 'الشيفتات', returns: 'المرتجعات', import: 'استيراد المبيعات', hr: 'HR', soon: 'قريبًا', comingSoon: 'الشاشة دي قيد التنفيذ وهتكون متاحة قريب.', hold: 'تعليق', saveDraft: 'حفظ', shipping: 'الشحن والتوصيل', remaining: 'المتبقي', dueAmount: 'المطلوب دفعه', invoiceNoShort: 'رقم الفاتورة', export: 'تصدير', filterBtn: 'تصفية', type: 'النوع', statusCol: 'الحالة', imageUrl: 'رابط صورة المنتج', storeName: 'اسم المتجر', storeAddress: 'العنوان', storePhone: 'التليفون', taxNumber: 'الرقم الضريبي', logo: 'الشعار', general: 'عام', invoiceSettings: 'إعدادات الفاتورة والإيصال', currencyTab: 'العملات', paymentMethods: 'طرق الدفع', branchesTab: 'الفروع', categoriesTab: 'الفئات', modulesTab: 'الوحدات', taxTab: 'الضريبة', warehousesTab: 'المخازن', advanced: 'الضبط العام', addCategory: 'إضافة تصنيف', categories: 'التصنيفات', invoicesCount: 'عدد الفواتير', balance: 'الرصيد', importProducts: 'استيراد منتجات', downloadTemplate: 'تحميل القالب', chooseFile: 'اختيار ملف CSV', importRun: 'استيراد', imported: 'تم الاستيراد', heldCarts: 'المعلّقة', resume: 'استئناف'
     },
     en: {
       app: 'App', dashboard: 'Dashboard', pos: 'Point of sale', products: 'Products', inventory: 'Inventory',
@@ -61,7 +61,7 @@
       noPermission: 'You do not have access to this part', low: 'Low', ok: 'In stock', out: 'Out',
       invoiceNo: 'Invoice #', customerName: 'Customer name', creditNeedsCustomer: 'Credit sales need a customer',
       insufficient: 'Not enough stock for this quantity', added: 'Added', updated: 'Updated', deleted: 'Deleted',
-      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart', branches: 'Branches', expenses: 'Expenses', financials: 'Financials', transfer: 'Stock transfer', transfers: 'Transfers', fromBranch: 'From branch', toBranch: 'To branch', cash: 'Cash', cashDrawer: 'Cash drawer', expectedDrawer: 'Expected in drawer', cashIn: 'Cash in', cashOut: 'Cash out', revenue: 'Net revenue', taxCollected: 'Tax collected', discounts: 'Discounts', cogs: 'Cost of goods', netProfit: 'Net profit', expensesTotal: 'Total expenses', margin: 'Margin', amount: 'Amount', description: 'Description', addExpense: 'Add expense', periodFrom: 'From', periodTo: 'To', branch: 'Branch', apply: 'Apply', defaultBranch: 'Default branch'
+      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart', branches: 'Branches', expenses: 'Expenses', financials: 'Financials', transfer: 'Stock transfer', transfers: 'Transfers', fromBranch: 'From branch', toBranch: 'To branch', cash: 'Cash', cashDrawer: 'Cash drawer', expectedDrawer: 'Expected in drawer', cashIn: 'Cash in', cashOut: 'Cash out', revenue: 'Net revenue', taxCollected: 'Tax collected', discounts: 'Discounts', cogs: 'Cost of goods', netProfit: 'Net profit', expensesTotal: 'Total expenses', margin: 'Margin', amount: 'Amount', description: 'Description', addExpense: 'Add expense', periodFrom: 'From', periodTo: 'To', branch: 'Branch', apply: 'Apply', defaultBranch: 'Default branch', more: 'More', shifts: 'Shifts', returns: 'Returns', import: 'Import sales', hr: 'HR', soon: 'Coming soon', comingSoon: 'This screen is in progress and will be available soon.', hold: 'Hold', saveDraft: 'Save', shipping: 'Shipping', remaining: 'Remaining', dueAmount: 'Amount due', invoiceNoShort: 'Invoice #', export: 'Export', filterBtn: 'Filter', type: 'Type', statusCol: 'Status', imageUrl: 'Product image URL', storeName: 'Store name', storeAddress: 'Address', storePhone: 'Phone', taxNumber: 'Tax number', logo: 'Logo', general: 'General', invoiceSettings: 'Invoice & receipt', currencyTab: 'Currencies', paymentMethods: 'Payment methods', branchesTab: 'Branches', categoriesTab: 'Categories', modulesTab: 'Modules', taxTab: 'Tax', warehousesTab: 'Warehouses', advanced: 'Advanced', addCategory: 'Add category', categories: 'Categories', invoicesCount: 'Invoices', balance: 'Balance', importProducts: 'Import products', downloadTemplate: 'Download template', chooseFile: 'Choose CSV file', importRun: 'Import', imported: 'Imported', heldCarts: 'Held carts', resume: 'Resume'
     }
   };
 
@@ -74,7 +74,7 @@
     return v.toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
   const cur = () => (state.cfg && state.cfg.currencySymbol) || 'EGP';
-  const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
   const fmtDay = (d) => new Date(d).toLocaleDateString(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: '2-digit' });
 
   const root = document.documentElement;
@@ -171,20 +171,24 @@
 
   /* ---------- shell ---------- */
   const NAV = [
-    { key: 'dashboard', path: '/app', icon: 'ti-layout-dashboard', cap: 'reports.read' },
-    { key: 'pos', path: '/app/pos', icon: 'ti-device-desktop', cap: 'pos.use' },
-    { key: 'sales', path: '/app/sales', icon: 'ti-receipt', cap: 'sales.read' },
-    { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read' },
-    { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read' },
-    { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read' },
-    { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read' },
-    { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read' },
-    { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read' },
-    { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read' },
-    { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read' },
-    { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read' },
-    { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage' },
-    { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage' }
+    { key: 'dashboard', path: '/app', icon: 'ti-layout-dashboard', cap: 'reports.read', group: 'main' },
+    { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read', group: 'main' },
+    { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read', group: 'main' },
+    { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read', group: 'main' },
+    { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read', group: 'main' },
+    { key: 'sales', path: '/app/sales', icon: 'ti-file-invoice', cap: 'sales.read', group: 'main' },
+    { key: 'pos', path: '/app/pos', icon: 'ti-device-desktop', cap: 'pos.use', group: 'main' },
+    { key: 'shifts', path: '/app/shifts', icon: 'ti-clock-hour-4', cap: 'pos.use', group: 'main' },
+    { key: 'returns', path: '/app/returns', icon: 'ti-arrow-back-up', cap: 'sales.read', group: 'main' },
+    { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'main' },
+    { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'main' },
+    { key: 'hr', path: '/app/hr', icon: 'ti-id-badge-2', cap: 'users.manage', group: 'main' },
+    { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read', group: 'more' },
+    { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'more' },
+    { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'more' },
+    { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read', group: 'more' },
+    { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'more' },
+    { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage', group: 'more' }
   ];
 
   const CAPS = {
@@ -201,14 +205,20 @@
   function shell(activeKey, title, body) {
     const brand = (state.cfg && state.cfg.brand) || 'ERP';
     const initials = (state.user && state.user.name || '?').slice(0, 1).toUpperCase();
-    const nav = NAV.filter((n) => can(n.cap)).map((n) => `
-      <a href="${n.path}" data-nav class="${n.key === activeKey ? 'active' : ''}"><i class="ti ${n.icon}"></i>${t(n.key)}</a>`).join('');
+    const navItem = (n) => `<a href="${n.path}" data-nav class="${n.key === activeKey ? 'active' : ''}"><i class="ti ${n.icon}"></i>${t(n.key)}</a>`;
+    const nav = NAV.filter((n) => can(n.cap) && n.group === 'main').map(navItem).join('')
+      + `<div class="grp">${t('more')}</div>`
+      + NAV.filter((n) => can(n.cap) && n.group === 'more').map(navItem).join('');
     return `
       <div class="shell">
         <aside class="side" id="side">
           <div class="side-brand"><span class="mark">${e(brand.slice(0, 1))}</span>${e(brand)}</div>
           <nav>${nav}</nav>
-          <div class="side-foot">${e(state.user ? state.user.email : '')}<br>${e((state.cfg && state.cfg.currency) || '')} · ${t('taxRate')} ${state.cfg ? state.cfg.taxRate : 0}%</div>
+          <div class="side-foot">
+            <a href="#" id="logoutBtn2" class="logout"><i class="ti ti-logout"></i>${t('logout')}</a>
+            <div class="muted" style="margin-top:8px">${e(state.user ? state.user.email : '')}</div>
+            <div class="muted">${e((state.cfg && state.cfg.currency) || '')} · ${t('taxRate')} ${state.cfg ? state.cfg.taxRate : 0}%</div>
+          </div>
         </aside>
         <div class="main">
           <div class="top">
@@ -236,8 +246,11 @@
     if (lb) lb.onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); render(); };
     const tb = document.getElementById('themeBtn');
     if (tb) tb.onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('sw_theme', state.theme); applyTheme(); render(); };
+    const doLogout = async () => { await api('/api/auth/logout', { method: 'POST' }); state.user = null; renderLogin(); };
     const ob = document.getElementById('logoutBtn');
-    if (ob) ob.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); state.user = null; renderLogin(); };
+    if (ob) ob.onclick = doLogout;
+    const ob2 = document.getElementById('logoutBtn2');
+    if (ob2) ob2.onclick = (ev) => { ev.preventDefault(); doLogout(); };
   }
 
   function navigate(path) {
@@ -1133,10 +1146,653 @@
     return { title: t('settings'), html, bind };
   }
 
+
+  /* ================= v2 views (matched to reference screens) ================= */
+
+  function productImage(p) {
+    if (p.image_url) return `<img src="${esc(p.image_url)}" alt="" onerror="this.style.display='none'">`;
+    const ch = (p.name || '?').trim().slice(0, 1);
+    return `<span class="ph">${esc(ch)}</span>`;
+  }
+
+  async function viewPOS() {
+    const [prods, custs] = await Promise.all([api('/api/products'), api('/api/customers')]);
+    const cats = [];
+    prods.products.forEach((p) => { if (p.category_name && !cats.includes(p.category_name)) cats.push(p.category_name); });
+    const cart = [];
+    let activeCat = '';
+    const html = `
+      <div class="posv2">
+        <div class="card pos-main">
+          <div class="row" style="margin-bottom:10px;gap:8px">
+            <div class="search"><i class="ti ti-search"></i><input id="posSearch" placeholder="${t('search')}"></div>
+            <input id="posBarcode" placeholder="${t('barcode')}" style="max-width:190px">
+          </div>
+          <div class="chips" id="posCats">
+            <button class="chip active" data-cat="">${t('all')}</button>
+            ${cats.map((c) => `<button class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+          </div>
+          <div class="pos-grid" id="posGrid">
+            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}">
+              <span class="pimg">${productImage(p)}</span>
+              <strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong>
+              <span class="pp">${money(p.price)}</span>
+              <span class="pq">${esc(p.qty)} ${esc(p.unit || '')}</span>
+            </button>`).join('') || `<div class="empty">${t('noData')}</div>`}
+          </div>
+        </div>
+        <div class="card cartv2">
+          <div class="row" style="margin-bottom:8px">
+            <h3 style="margin:0"><i class="ti ti-shopping-cart"></i>${t('cart')}</h3>
+            <div class="spacer"></div>
+            <button class="btn sm ghost" id="heldBtn" title="${t('heldCarts')}"><i class="ti ti-bookmark"></i> <span id="heldCount">0</span></button>
+          </div>
+          <div id="cartLines" class="cartlines"></div>
+          <div class="field" style="margin-top:8px"><label>${t('customer')}</label>
+            <select id="posCustomer"><option value="">${t('walkIn')}</option>
+              ${custs.customers.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row" style="gap:8px">
+            <div class="field" style="flex:1;margin:0"><label>${t('discount')}</label><input id="posDiscount" type="number" min="0" step="0.01" value="0"></div>
+            <div class="field" style="flex:1;margin:0"><label>${t('shipping')}</label><input id="posShipping" type="number" min="0" step="0.01" value="0"></div>
+          </div>
+          <div class="totals" id="posTotals"></div>
+          <div class="field" style="margin-top:8px"><label>${t('paid')}</label><input id="posPaid" type="number" min="0" step="0.01" placeholder=""></div>
+          <div class="pay-methods" id="payMethods">
+            <button data-method="cash" class="active">${t('cash')}</button>
+            <button data-method="card">${t('card')}</button>
+            <button data-method="credit">${t('credit')}</button>
+          </div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <button class="btn ghost sm" id="holdBtn" style="flex:1">${t('hold')}</button>
+            <button class="btn ghost sm" id="saveBtn" style="flex:1">${t('saveDraft')}</button>
+            <button class="btn primary" id="checkout" style="flex:1.4">${t('pay')}</button>
+          </div>
+        </div>
+      </div>`;
+    let method = 'cash';
+    const bind = () => {
+      const grid = document.getElementById('posGrid');
+      const linesEl = document.getElementById('cartLines');
+      const totalsEl = document.getElementById('posTotals');
+      const taxRate = Number(S.cfg ? S.cfg.taxRate : 0);
+      const HKEY = 'sw_held_carts';
+      const held = () => { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } };
+      const setHeld = (arr) => { localStorage.setItem(HKEY, JSON.stringify(arr)); paintHeld(); };
+      const paintHeld = () => { const el = document.getElementById('heldCount'); if (el) el.textContent = String(held().length); };
+
+      const totals = () => {
+        const sub = cart.reduce((x, l) => x + l.price * l.qty, 0);
+        const disc = Math.min(Number(document.getElementById('posDiscount').value) || 0, sub);
+        const ship = Number(document.getElementById('posShipping').value) || 0;
+        const tax = (sub - disc) * taxRate / 100;
+        const total = sub - disc + tax + ship;
+        const paidRaw = document.getElementById('posPaid').value;
+        const paid = paidRaw === '' ? (method === 'credit' ? 0 : total) : Number(paidRaw) || 0;
+        return { sub, disc, ship, tax, total, paid, remaining: Math.max(0, total - paid) };
+      };
+      const paint = () => {
+        linesEl.innerHTML = cart.length ? cart.map((l, i) => `
+          <div class="cart-line">
+            <span class="n">${esc(l.name)}</span>
+            <span class="qty"><button data-minus="${i}">−</button><b>${esc(l.qty)}</b><button data-plus="${i}">+</button></span>
+            <span class="m">${money(l.price)} × ${esc(l.qty)} = <b>${money(l.price * l.qty)}</b></span>
+          </div>`).join('') : `<div class="empty">${t('emptyCart')}<br><small>${t('addToCart')}</small></div>`;
+        const tt = totals();
+        totalsEl.innerHTML = `
+          <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
+          ${tt.ship ? `<div class="line"><span>${t('shipping')}</span><span class="num">${money(tt.ship)}</span></div>` : ''}
+          <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>
+          <div class="line"><span>${t('remaining')}</span><span class="num">${money(tt.remaining)}</span></div>`;
+        linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { cart[Number(b.getAttribute('data-plus'))].qty += 1; paint(); }; });
+        linesEl.querySelectorAll('[data-minus]').forEach((b) => { b.onclick = () => { const i = Number(b.getAttribute('data-minus')); cart[i].qty -= 1; if (cart[i].qty <= 0) cart.splice(i, 1); paint(); }; });
+        paintHeld();
+      };
+      const addProduct = (p) => {
+        const found = cart.find((l) => l.product_id === p.id);
+        if (found) found.qty += 1;
+        else cart.push({ product_id: p.id, name: S.lang === 'en' && p.name_en ? p.name_en : p.name, price: Number(p.price), qty: 1 });
+        paint();
+      };
+      grid.querySelectorAll('[data-add]').forEach((b) => {
+        b.onclick = () => { const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add'))); if (p) addProduct(p); };
+      });
+      document.querySelectorAll('#posCats .chip').forEach((c) => {
+        c.onclick = () => {
+          activeCat = c.getAttribute('data-cat');
+          document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
+          grid.querySelectorAll('[data-add]').forEach((b) => { b.hidden = activeCat && b.getAttribute('data-cat') !== activeCat; });
+        };
+      });
+      document.getElementById('posSearch').oninput = (ev) => {
+        const q = ev.target.value.toLowerCase();
+        grid.querySelectorAll('[data-add]').forEach((b) => {
+          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
+          const hay = (p.name + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
+          b.hidden = (activeCat && b.getAttribute('data-cat') !== activeCat) || (q && !hay.includes(q));
+        });
+      };
+      const bc = document.getElementById('posBarcode');
+      bc.onkeydown = async (ev) => {
+        if (ev.key !== 'Enter') return;
+        const code = bc.value.trim(); if (!code) return;
+        try { const out = await api('/api/products/barcode/' + encodeURIComponent(code)); addProduct(out.product); bc.value = ''; }
+        catch (err) { toast('Not found', true); }
+      };
+      ['posDiscount', 'posShipping', 'posPaid'].forEach((id) => { document.getElementById(id).oninput = paint; });
+      document.querySelectorAll('#payMethods button').forEach((b) => {
+        b.onclick = () => { method = b.getAttribute('data-method'); document.querySelectorAll('#payMethods button').forEach((x) => x.classList.toggle('active', x === b)); paint(); };
+      });
+      const holdCart = (label) => {
+        if (!cart.length) { toast(t('emptyCart'), true); return; }
+        const arr = held();
+        arr.push({ at: Date.now(), label: label || '', items: cart.slice(), customer: document.getElementById('posCustomer').value, discount: document.getElementById('posDiscount').value, shipping: document.getElementById('posShipping').value });
+        setHeld(arr);
+        cart.length = 0; paint();
+        toast(t('saved'));
+      };
+      document.getElementById('holdBtn').onclick = () => holdCart(t('hold'));
+      document.getElementById('saveBtn').onclick = () => holdCart(t('saveDraft'));
+      document.getElementById('heldBtn').onclick = () => {
+        const arr = held();
+        openModal(`<h2>${t('heldCarts')}</h2>
+          ${arr.length ? arr.map((h, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0">
+            <span>${fmtDate(h.at)} · ${h.items.length} ${t('items')} · ${money(h.items.reduce((x, l) => x + l.price * l.qty, 0))}</span>
+            <div class="spacer"></div>
+            <button class="btn sm primary" data-resume="${i}">${t('resume')}</button>
+            <button class="btn sm danger" data-drop="${i}"><i class="ti ti-trash"></i></button></div>`).join('') : `<div class="empty">${t('noData')}</div>`}
+          <div class="row end" style="margin-top:12px"><button class="btn ghost" id="cancelBtn">${t('close')}</button></div>`);
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.querySelectorAll('[data-resume]').forEach((b) => {
+          b.onclick = () => {
+            const i = Number(b.getAttribute('data-resume'));
+            const arr2 = held(); const h = arr2[i]; if (!h) return;
+            cart.length = 0;
+            h.items.forEach((it) => cart.push(it));
+            document.getElementById('posCustomer').value = h.customer || '';
+            document.getElementById('posDiscount').value = h.discount || 0;
+            document.getElementById('posShipping').value = h.shipping || 0;
+            arr2.splice(i, 1); setHeld(arr2);
+            closeModal(); paint();
+          };
+        });
+        document.querySelectorAll('[data-drop]').forEach((b) => {
+          b.onclick = () => { const i = Number(b.getAttribute('data-drop')); const arr2 = held(); arr2.splice(i, 1); setHeld(arr2); closeModal(); };
+        });
+      };
+      document.getElementById('checkout').onclick = async () => {
+        if (!cart.length) return toast(t('emptyCart'), true);
+        const tt = totals();
+        const body = {
+          items: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price })),
+          discount: tt.disc, shipping: tt.ship,
+          customer_id: document.getElementById('posCustomer').value || null,
+          payment_method: method, paid: method === 'credit' ? tt.paid : tt.paid
+        };
+        try {
+          const out = await api('/api/sales', { method: 'POST', body });
+          cart.length = 0;
+          document.getElementById('posPaid').value = '';
+          document.getElementById('posDiscount').value = '0';
+          document.getElementById('posShipping').value = '0';
+          paint();
+          showReceipt(out.sale, out.items);
+        } catch (err) { toast(errMsg(err), true); }
+      };
+      paint();
+    };
+    return { title: t('pos'), html, bind };
+  }
+
+  async function viewProducts() {
+    const categories = await loadCategories();
+    const products = (await api('/api/products')).products;
+    const rows = products.map((p) => `<tr>
+      <td><div class="row" style="gap:8px"><span class="pimg sm">${productImage(p)}</span><strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong></div><div class="muted">${esc(p.sku || '')}</div></td>
+      <td>${esc(p.unit || 'pc')}</td>
+      <td>${esc(p.category_name || '—')}</td>
+      <td class="num">${money(p.price)}</td>
+      <td class="num">${money(p.cost)}</td>
+      <td class="num"><span class="tag ${Number(p.qty) <= 0 ? 'red' : Number(p.qty) <= Number(p.reorder) ? 'warn' : 'ok'}">${esc(p.qty)}</span></td>
+      <td><span class="tag ${p.active ? 'ok' : 'red'}">${p.active ? t('active') : t('inactive')}</span></td>
+      <td class="row end">
+        ${can('products.write') ? `<button class="btn sm ghost" data-edit="${p.id}"><i class="ti ti-pencil"></i></button>` : ''}
+        ${can('inventory.write') ? `<button class="btn sm ghost" data-adjust="${p.id}"><i class="ti ti-adjustments"></i></button>` : ''}
+        ${can('products.write') ? `<button class="btn sm danger" data-del="${p.id}"><i class="ti ti-trash"></i></button>` : ''}
+      </td></tr>`).join('');
+    const html = `
+      <div class="row">
+        <div class="search"><i class="ti ti-search"></i><input id="prodSearch" placeholder="${t('search')}"></div>
+        ${can('products.write') ? `<button class="btn ghost" id="catBtn"><i class="ti ti-tags"></i>${t('categories')}</button>` : ''}
+        ${can('products.write') ? `<button class="btn primary" id="addProd"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('unit')}</th><th>${t('category')}</th><th>${t('price')}</th><th>${t('cost')}</th><th>${t('stock')}</th><th>${t('statusCol')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const form = (v) => `
+      <h2>${v && v.id ? t('edit') : t('add')} · ${t('products')}</h2>
+      <form id="prodForm" class="grid g2">
+        <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(v ? v.name : '')}"></div>
+        <div class="field"><label>${t('unit')}</label><input name="unit" value="${esc(v ? v.unit || 'pc' : 'pc')}" placeholder="pc / كجم / علبة"></div>
+        <div class="field"><label>${t('category')}</label><select name="category_id"><option value="">—</option>
+          ${categories.map((c) => `<option value="${c.id}" ${v && Number(v.category_id) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>كود المنتج</label><input name="sku" value="${esc(v ? v.sku || '' : '')}"></div>
+        <div class="field"><label>${t('price')}</label><input name="price" type="number" step="0.01" min="0" value="${esc(v ? v.price : 0)}"></div>
+        <div class="field"><label>${t('cost')}</label><input name="cost" type="number" step="0.01" min="0" value="${esc(v ? v.cost : 0)}"></div>
+        ${v && v.id ? '' : `<div class="field"><label>${t('stock')}</label><input name="qty" type="number" step="0.001" value="0"></div>`}
+        <div class="field"><label>${t('barcode')}</label><input name="barcode" value="${esc(v ? v.barcode || '' : '')}"></div>
+        <div class="field"><label>أقل كمية</label><input name="reorder" type="number" step="0.001" value="${esc(v ? v.reorder : 0)}"></div>
+        <div class="field"><label>${t('imageUrl')}</label><input name="image_url" value="${esc(v ? v.image_url || '' : '')}" placeholder="https://..."></div>
+        <div class="field"><label>${t('nameEn')}</label><input name="name_en" value="${esc(v ? v.name_en || '' : '')}"></div>
+        <div class="row end" style="grid-column:1/-1"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+      </form>`;
+    const bind = () => {
+      const byId = (id) => products.find((p) => p.id === Number(id));
+      document.getElementById('prodSearch').oninput = (ev) => {
+        const q = ev.target.value.toLowerCase();
+        document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); });
+      };
+      const add = document.getElementById('addProd');
+      if (add) add.onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('prodForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/products', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); S.cache.categories = null; render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      const catBtn = document.getElementById('catBtn');
+      if (catBtn) catBtn.onclick = () => {
+        openModal(`<h2>${t('categories')}</h2>
+          <div>${categories.map((c) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${esc(c.name)}</span><div class="spacer"></div><button class="btn sm danger" data-delcat="${c.id}"><i class="ti ti-trash"></i></button></div>`).join('') || `<div class="empty">${t('noData')}</div>`}</div>
+          <form id="catForm" class="row" style="margin-top:12px;gap:8px"><input name="name" placeholder="${t('addCategory')}" required style="flex:1"><button class="btn primary" type="submit">${t('add')}</button></form>`);
+        document.getElementById('catForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/categories', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); S.cache.categories = null; closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+        document.querySelectorAll('[data-delcat]').forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm(t('confirmDelete'))) return;
+            try { await api('/api/categories/' + b.getAttribute('data-delcat'), { method: 'DELETE' }); S.cache.categories = null; closeModal(); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        });
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-edit'));
+          openModal(form(p));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('prodForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/products/' + p.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-adjust]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-adjust'));
+          openModal(`<h2>${t('adjust')} · ${esc(p.name)}</h2>
+            <form id="adjForm"><div class="field"><label>${t('delta')}</label><input name="delta" type="number" step="0.001" required autofocus></div>
+            <div class="field"><label>${t('note')}</label><input name="note"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div></form>`);
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('adjForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/products/' + p.id + '/adjust', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/products/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('products'), html, bind };
+  }
+
+
+  function soonCard() {
+    return `<div class="card"><div class="soon"><i class="ti ti-tools"></i><b>${t('soon')}</b><span>${t('comingSoon')}</span></div></div>`;
+  }
+
+  /* ---- sales / invoices v2 ---- */
+  async function viewSales() {
+    const list = await api('/api/sales');
+    const rows = list.sales.map((x) => {
+      const paid = Number(x.paid) || 0;
+      const total = Number(x.total) || 0;
+      const remaining = Math.max(0, total - paid);
+      return `<tr>
+        <td class="num">${esc(x.number)}</td>
+        <td class="muted">${fmtDate(x.created_at)}</td>
+        <td>${esc(x.customer_name || t('walkIn'))}</td>
+        <td class="num">${money(total)}</td>
+        <td class="num">${money(paid)}</td>
+        <td class="num">${remaining ? `<span class="tag warn">${money(remaining)}</span>` : '0.00'}</td>
+        <td><span class="tag ${x.status === 'void' ? 'red' : 'ok'}">${esc(x.status === 'void' ? t('void') : t('completed'))}</span></td>
+        <td class="row end"><button class="btn sm ghost" data-view="${x.id}"><i class="ti ti-eye"></i></button></td>
+      </tr>`;
+    }).join('');
+    const html = `
+      <div class="row">
+        <div class="search"><i class="ti ti-search"></i><input id="saleSearch" placeholder="${t('search')}"></div>
+        <input type="date" id="saleFrom" style="max-width:160px">
+        <input type="date" id="saleTo" style="max-width:160px">
+        <button class="btn ghost" id="filterBtn"><i class="ti ti-filter"></i>${t('filterBtn')}</button>
+        <button class="btn ghost" id="exportBtn"><i class="ti ti-download"></i>${t('export')}</button>
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('paid')}</th><th>${t('remaining')}</th><th>${t('statusCol')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const bind = () => {
+      const search = document.getElementById('saleSearch');
+      search.oninput = () => { const q = search.value.toLowerCase(); document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); }); };
+      const load = async () => {
+        const from = document.getElementById('saleFrom').value;
+        const to = document.getElementById('saleTo').value;
+        const qs = [];
+        if (from) qs.push('from=' + encodeURIComponent(from));
+        if (to) qs.push('to=' + encodeURIComponent(to + 'T23:59:59'));
+        try { const out = await api('/api/sales' + (qs.length ? '?' + qs.join('&') : '')); S.cache.sales = out.sales; render(); }
+        catch (err) { toast(errMsg(err), true); }
+      };
+      document.getElementById('filterBtn').onclick = load;
+      document.getElementById('exportBtn').onclick = () => {
+        const head = ['invoice', 'date', 'customer', 'total', 'paid', 'remaining', 'status'];
+        const lines = [head.join(',')].concat(list.sales.map((x) => [
+          x.number, new Date(x.created_at).toISOString().slice(0, 19), (x.customer_name || 'walk-in'),
+          Number(x.total).toFixed(2), Number(x.paid).toFixed(2), Math.max(0, Number(x.total) - Number(x.paid)).toFixed(2), x.status
+        ].map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')));
+        const blob = new Blob(["\ufeff" + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'invoices.csv';
+        a.click();
+      };
+      document.querySelectorAll('[data-view]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            const out = await api('/api/sales/' + b.getAttribute('data-view'));
+            showReceipt(out.sale, out.items);
+            if (can('sales.write') && out.sale.status !== 'void') {
+              const box = document.getElementById('modalBox');
+              const btn = document.createElement('button');
+              btn.className = 'btn danger'; btn.textContent = t('void');
+              btn.onclick = async () => {
+                if (!confirm(t('confirmDelete'))) return;
+                try { await api('/api/sales/' + out.sale.id + '/void', { method: 'POST' }); closeModal(); toast(t('updated')); render(); }
+                catch (err) { toast(errMsg(err), true); }
+              };
+              box.querySelector('.row.end').prepend(btn);
+            }
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('sales'), html, bind };
+  }
+
+  /* ---- customers v2 ---- */
+  async function viewCustomers() {
+    const list = await api('/api/customers');
+    const rows = list.customers.map((c) => `<tr>
+      <td><strong>${esc(c.name)}</strong></td>
+      <td>${esc(c.phone || '—')}</td><td>${esc(c.email || '—')}</td>
+      <td class="num">${c.invoices_count}</td>
+      <td class="num">${money(c.remaining || 0)}</td>
+      <td class="num">${money(c.balance)}</td>
+      <td class="muted">${c.created_at ? new Date(c.created_at).toLocaleDateString(S.lang === 'ar' ? 'ar-EG' : 'en-GB') : '—'}</td>
+      <td class="row end">${can('customers.write') ? `<button class="btn sm ghost" data-edit="${c.id}"><i class="ti ti-pencil"></i></button><button class="btn sm danger" data-del="${c.id}"><i class="ti ti-trash"></i></button>` : ''}</td>
+    </tr>`).join('');
+    const html = `
+      <div class="row"><div class="search"><i class="ti ti-search"></i><input id="cSearch" placeholder="${t('search')}"></div>
+        ${can('customers.write') ? `<button class="btn primary" id="addC"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('phone')}</th><th>${t('email')}</th><th>${t('invoicesCount')}</th><th>${t('remaining')}</th><th>${t('balance')}</th><th>${t('date')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const form = (c) => `<h2>${c ? t('edit') : t('add')} · ${t('customers')}</h2>
+      <form id="cForm">
+        <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(c ? c.name : '')}"></div>
+        <div class="field"><label>${t('phone')}</label><input name="phone" value="${esc(c ? c.phone || '' : '')}"></div>
+        <div class="field"><label>${t('email')}</label><input name="email" type="email" value="${esc(c ? c.email || '' : '')}"></div>
+        <div class="field"><label>${t('address')}</label><input name="address" value="${esc(c ? c.address || '' : '')}"></div>
+        <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+      </form>`;
+    const bind = () => {
+      const search = document.getElementById('cSearch');
+      search.oninput = () => { const q = search.value.toLowerCase(); document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); }); };
+      const add = document.getElementById('addC');
+      if (add) add.onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('cForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/customers', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const c = list.customers.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(form(c));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('cForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/customers/' + c.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/customers/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('customers'), html, bind };
+  }
+
+  /* ---- shifts ---- */
+  async function viewShifts() {
+    const [sh, br] = await Promise.all([api('/api/shifts'), api('/api/branches')]);
+    const open = sh.shifts.find((x) => x.status === 'open');
+    const rows = sh.shifts.map((x) => `<tr>
+      <td class="num">#${x.id}</td><td>${esc(x.branch_name || '—')}</td><td>${esc(x.user_name || '—')}</td>
+      <td class="num">${money(x.opening_cash)}</td><td class="num">${x.closing_cash == null ? '—' : money(x.closing_cash)}</td>
+      <td class="muted">${fmtDate(x.opened_at)}</td>
+      <td class="muted">${x.closed_at ? fmtDate(x.closed_at) : '—'}</td>
+      <td><span class="tag ${x.status === 'open' ? 'ok' : ''}">${esc(x.status === 'open' ? t('active') : t('inactive'))}</span></td>
+    </tr>`).join('');
+    const html = `
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-clock-hour-4"></i>${t('shifts')}</h3>
+          ${open ? `<p class="muted">${esc(open.branch_name || '')} · ${fmtDate(open.opened_at)} · ${money(open.opening_cash)} ${esc(cur())}</p>
+            <form id="closeForm" class="row" style="gap:8px"><input name="closing_cash" type="number" step="0.01" placeholder="${t('cashIn')}" style="flex:1" required><button class="btn primary" type="submit">${t('close')}</button></form>`
+            : `<form id="openForm"><div class="field"><label>${t('branch')}</label><select name="branch_id">${br.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+               <div class="field"><label>${t('cashIn')} (${t('cash')})</label><input name="opening_cash" type="number" step="0.01" value="0"></div>
+               <button class="btn primary full" type="submit">${t('shifts')} · ${t('add')}</button></form>`}
+        </div>
+        <div class="card"><h3><i class="ti ti-info-circle"></i>${t('cashDrawer')}</h3>
+          <p class="muted">${t('expectedDrawer')}: ${money(0)} — ${t('soon')} (${t('reports')})</p></div>
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>${t('branch')}</th><th>${t('cashier')}</th><th>${t('cashIn')}</th><th>${t('cashOut')}</th><th>${t('from')}</th><th>${t('to')}</th><th>${t('statusCol')}</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const of = document.getElementById('openForm');
+      if (of) of.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try { await api('/api/shifts/open', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); toast(t('added')); render(); }
+        catch (err) { toast(errMsg(err), true); }
+      };
+      const cf = document.getElementById('closeForm');
+      if (cf) cf.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try { await api('/api/shifts/' + open.id + '/close', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); toast(t('updated')); render(); }
+        catch (err) { toast(errMsg(err), true); }
+      };
+    };
+    return { title: t('shifts'), html, bind };
+  }
+
+  /* ---- returns ---- */
+  async function viewReturns() {
+    const list = await api('/api/sales');
+    const voids = list.sales.filter((x) => x.status === 'void');
+    const rows = voids.map((x) => `<tr><td class="num">${esc(x.number)}</td><td class="muted">${fmtDate(x.created_at)}</td>
+      <td>${esc(x.customer_name || t('walkIn'))}</td><td class="num">${money(x.total)}</td>
+      <td><span class="tag red">${t('void')}</span></td></tr>`).join('');
+    const html = `<div class="card"><h3><i class="ti ti-arrow-back-up"></i>${t('returns')}</h3>
+      <p class="muted">${t('returns')}: ${t('sales')} → ${t('void')}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('statusCol')}</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    return { title: t('returns'), html };
+  }
+
+  /* ---- import ---- */
+  async function viewImport() {
+    const html = `
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-file-import"></i>${t('importProducts')}</h3>
+          <p class="muted">CSV: name, sku, barcode, price, cost, qty, unit, category</p>
+          <div class="row" style="gap:8px;margin-bottom:10px">
+            <button class="btn ghost" id="tplBtn"><i class="ti ti-download"></i>${t('downloadTemplate')}</button>
+            <input type="file" id="csvFile" accept=".csv,text/csv" style="max-width:220px">
+          </div>
+          <button class="btn primary" id="runImport">${t('importRun')}</button>
+          <p class="muted" id="importMsg" style="margin-top:8px"></p>
+        </div>
+        <div class="card"><h3><i class="ti ti-users"></i>${t('customers')}</h3>${soonCard()}</div>
+      </div>`;
+    const bind = () => {
+      document.getElementById('tplBtn').onclick = () => {
+        const csv = 'name,sku,barcode,price,cost,qty,unit,category\n' + 'منتج تجربة,SKU-9001,2000001,100,60,10,pc,قرطاسية\n';
+        const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'products-template.csv'; a.click();
+      };
+      document.getElementById('runImport').onclick = async () => {
+        const file = document.getElementById('csvFile').files[0];
+        const msg = document.getElementById('importMsg');
+        if (!file) { msg.textContent = t('chooseFile'); return; }
+        const text = await file.text();
+        const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+        const head = lines.shift().split(',').map((h) => h.trim().toLowerCase());
+        let ok = 0, fail = 0;
+        for (const line of lines) {
+          const cells = line.match(/("[^"]*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());
+          const row = {};
+          head.forEach((h, i) => { row[h] = cells[i] || ''; });
+          try {
+            await api('/api/products', { method: 'POST', body: { name: row.name, sku: row.sku, barcode: row.barcode, price: row.price, cost: row.cost, qty: row.qty, unit: row.unit || 'pc' } });
+            ok++;
+          } catch (err) { fail++; }
+        }
+        msg.textContent = `${t('imported')}: ${ok} · ${t('error') || 'errors'}: ${fail}`;
+        toast(t('imported'));
+        render();
+      };
+    };
+    return { title: t('import'), html, bind };
+  }
+
+  async function viewHR() { return { title: t('hr'), html: soonCard() }; }
+
+  /* ---- settings v2 (tabbed) ---- */
+  async function viewSettings() {
+    const out = await api('/api/settings');
+    const st = out.settings;
+    const tabs = ['general', 'invoiceSettings', 'taxTab', 'currencyTab', 'paymentMethods', 'branchesTab', 'categoriesTab', 'modulesTab', 'warehousesTab', 'advanced'];
+    const html = `
+      <div class="tabs" id="setTabs">${tabs.map((k, i) => `<button data-tab="${k}" class="${i === 0 ? 'active' : ''}">${t(k)}</button>`).join('')}</div>
+      <div id="setBody"></div>`;
+    const pane = (key) => {
+      if (key === 'general') {
+        return `<div class="card"><h3><i class="ti ti-settings"></i>${t('general')}</h3>
+          <form id="setForm" class="grid g2">
+            <div class="field"><label>${t('storeName')}</label><input name="brand_name" value="${esc(st.brand_name || '')}"></div>
+            <div class="field"><label>${t('storeName')} (عربي)</label><input name="brand_name_ar" value="${esc(st.brand_name_ar || '')}"></div>
+            <div class="field"><label>${t('storeAddress')}</label><input name="address_ar" value="${esc(st.address_ar || '')}"></div>
+            <div class="field"><label>${t('storePhone')}</label><input name="support_phone" value="${esc(st.support_phone || '')}"></div>
+            <div class="field"><label>${t('taxNumber')}</label><input name="tax_number" value="${esc(st.tax_number || '')}"></div>
+            <div class="field"><label>${t('logo')} (حرف/نص)</label><input name="logo_text" value="${esc(st.logo_text || '')}" maxlength="4"></div>
+            <div class="row end" style="grid-column:1/-1"><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form></div>`;
+      }
+      if (key === 'invoiceSettings') {
+        return `<div class="card"><h3><i class="ti ti-receipt"></i>${t('invoiceSettings')}</h3>
+          <form id="invForm" class="grid g2">
+            <div class="field"><label>${t('receiptFooter')} (عربي)</label><input name="receipt_footer_ar" value="${esc(st.receipt_footer_ar || '')}"></div>
+            <div class="field"><label>${t('receiptFooter')} (EN)</label><input name="receipt_footer_en" value="${esc(st.receipt_footer_en || '')}"></div>
+            <div class="row end" style="grid-column:1/-1"><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form></div>`;
+      }
+      if (key === 'taxTab') {
+        return `<div class="card"><h3><i class="ti ti-percentage"></i>${t('taxTab')}</h3>
+          <form id="taxForm" class="grid g2">
+            <div class="field"><label>${t('taxRate')}</label><input name="tax_rate" type="number" step="0.01" value="${esc(st.tax_rate || '0')}"></div>
+            <div class="row end" style="grid-column:1/-1"><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form></div>`;
+      }
+      if (key === 'currencyTab') {
+        return `<div class="card"><h3><i class="ti ti-currency-dollar"></i>${t('currencyTab')}</h3>
+          <form id="curForm" class="grid g2">
+            <div class="field"><label>${t('currency')}</label><input name="currency" value="${esc(st.currency || 'EGP')}"></div>
+            <div class="field"><label>${t('currencySymbol')}</label><input name="currency_symbol" value="${esc(st.currency_symbol || '')}"></div>
+            <div class="row end" style="grid-column:1/-1"><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form></div>`;
+      }
+      return soonCard();
+    };
+    const bind = () => {
+      const body = document.getElementById('setBody');
+      const show = (key) => {
+        body.innerHTML = pane(key);
+        const form = body.querySelector('form');
+        if (form) form.onsubmit = async (ev) => {
+          ev.preventDefault();
+          try {
+            const res = await api('/api/settings', { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) });
+            S.cfg = { ...S.cfg, brand: res.settings.brand_name, currency: res.settings.currency, currencySymbol: res.settings.currency_symbol, taxRate: Number(res.settings.tax_rate) };
+            Object.assign(st, res.settings);
+            toast(t('saved'));
+            render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('#setTabs button').forEach((b) => {
+        b.onclick = () => {
+          document.querySelectorAll('#setTabs button').forEach((x) => x.classList.toggle('active', x === b));
+          show(b.getAttribute('data-tab'));
+        };
+      });
+      show('general');
+    };
+    return { title: t('settings'), html, bind };
+  }
+
   /* ---------- router ---------- */
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOS },
+    { path: '/app/shifts', key: 'shifts', cap: 'pos.use', fn: viewShifts },
+    { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturns },
+    { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImport },
+    { path: '/app/hr', key: 'hr', cap: 'users.manage', fn: viewHR },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
     { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProducts },
     { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },

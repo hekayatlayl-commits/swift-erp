@@ -120,7 +120,7 @@ app.get('/api/settings', requireCap('settings.manage'), wrap(async (req, res) =>
 
 app.put('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
   const patch = req.body && typeof req.body === 'object' ? req.body : {};
-  const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en'];
+  const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en', 'tax_number', 'logo_text'];
   const clean = {};
   for (const key of allowed) if (key in patch) clean[key] = String(patch[key]).slice(0, 200);
   await db.setSettings(clean);
@@ -180,12 +180,12 @@ app.post('/api/products', requireCap('products.write'), wrap(async (req, res) =>
   if (!name) return res.status(400).json({ error: 'name_required' });
   const qty = num(b.qty, 0);
   const { rows } = await db.pool.query(
-    `INSERT INTO products (sku, barcode, name, name_en, category_id, unit, cost, price, qty, reorder)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    `INSERT INTO products (sku, barcode, name, name_en, category_id, unit, cost, price, qty, reorder, image_url)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
     [
       b.sku || null, b.barcode || null, name, b.name_en || null,
       b.category_id ? num(b.category_id) : null, b.unit || 'pc',
-      num(b.cost), num(b.price), qty, num(b.reorder)
+      num(b.cost), num(b.price), qty, num(b.reorder), b.image_url || null
     ]
   );
   const product = rows[0];
@@ -201,12 +201,12 @@ app.post('/api/products', requireCap('products.write'), wrap(async (req, res) =>
 app.put('/api/products/:id', requireCap('products.write'), wrap(async (req, res) => {
   const b = req.body || {};
   const { rows } = await db.pool.query(
-    `UPDATE products SET sku=$1, barcode=$2, name=$3, name_en=$4, category_id=$5, unit=$6, cost=$7, price=$8, reorder=$9, active=$10
-     WHERE id=$11 RETURNING *`,
+    `UPDATE products SET sku=$1, barcode=$2, name=$3, name_en=$4, category_id=$5, unit=$6, cost=$7, price=$8, reorder=$9, active=$10, image_url=$11
+     WHERE id=$12 RETURNING *`,
     [
       b.sku || null, b.barcode || null, String(b.name || '').trim(), b.name_en || null,
       b.category_id ? num(b.category_id) : null, b.unit || 'pc',
-      num(b.cost), num(b.price), num(b.reorder), b.active !== false, req.params.id
+      num(b.cost), num(b.price), num(b.reorder), b.active !== false, b.image_url || null, req.params.id
     ]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
@@ -253,12 +253,12 @@ app.get('/api/inventory/movements', requireCap('inventory.read'), wrap(async (re
 
 app.get('/api/customers', requireCap('customers.read'), wrap(async (req, res) => {
   const q = String(req.query.q || '').trim();
+  const base = `SELECT c.*, (SELECT count(*)::int FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed') AS invoices_count,
+      (SELECT coalesce(sum(s.total - s.paid), 0)::float8 FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed' AND s.payment_method = 'credit') AS remaining
+    FROM customers c`;
   const { rows } = q
-    ? await db.pool.query(
-        `SELECT * FROM customers WHERE lower(name) LIKE $1 OR coalesce(phone,'') LIKE $1 ORDER BY id DESC LIMIT 200`,
-        [`%${q.toLowerCase()}%`]
-      )
-    : await db.pool.query('SELECT * FROM customers ORDER BY id DESC LIMIT 200');
+    ? await db.pool.query(`${base} WHERE lower(c.name) LIKE $1 OR coalesce(c.phone,'') LIKE $1 ORDER BY c.id DESC LIMIT 200`, [`%${q.toLowerCase()}%`])
+    : await db.pool.query(`${base} ORDER BY c.id DESC LIMIT 200`);
   res.json({ customers: rows });
 }));
 
@@ -450,8 +450,9 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
     const subtotal = round2(prepared.reduce((s, it) => s + it.total, 0));
     const discount = Math.min(num(req.body.discount, 0), subtotal);
+    const shipping = Math.max(0, num(req.body.shipping, 0));
     const tax = round2((subtotal - discount) * taxRate / 100);
-    const total = round2(subtotal - discount + tax);
+    const total = round2(subtotal - discount + tax + shipping);
     const method = ['cash', 'card', 'credit'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
     const paid = req.body.paid === undefined || req.body.paid === '' ? total : num(req.body.paid, total);
     const customerId = req.body.customer_id ? num(req.body.customer_id) : null;
@@ -461,9 +462,9 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
     const branchId = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
     const sale = await client.query(
-      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11,$12) RETURNING *`,
-      [number, customerId, req.user.id, subtotal, discount, tax, total, paid, change, method, req.body.note || null, branchId]
+      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11,$12,$13) RETURNING *`,
+      [number, customerId, req.user.id, subtotal, discount, tax, total, paid, change, method, req.body.note || null, branchId, shipping]
     );
     for (const it of prepared) {
       await client.query(
@@ -837,6 +838,38 @@ app.delete('/api/transfers/:id', requireCap('inventory.write'), wrap(async (req,
   } finally {
     client.release();
   }
+}));
+
+
+/* ---------------- shifts ---------------- */
+
+app.get('/api/shifts', requireCap('pos.use'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT sh.*, b.name AS branch_name, u.name AS user_name
+     FROM shifts sh LEFT JOIN branches b ON b.id = sh.branch_id LEFT JOIN users u ON u.id = sh.user_id
+     ORDER BY sh.id DESC LIMIT 50`
+  );
+  res.json({ shifts: rows });
+}));
+
+app.post('/api/shifts/open', requireCap('pos.use'), wrap(async (req, res) => {
+  const open = await db.pool.query(`SELECT id FROM shifts WHERE status = 'open' LIMIT 1`);
+  if (open.rows[0]) return res.status(400).json({ error: 'shift_already_open' });
+  const branch = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
+  const { rows } = await db.pool.query(
+    `INSERT INTO shifts (branch_id, user_id, opening_cash, status) VALUES ($1,$2,$3,'open') RETURNING *`,
+    [branch, req.user.id, num(req.body.opening_cash, 0)]
+  );
+  res.json({ shift: rows[0] });
+}));
+
+app.post('/api/shifts/:id/close', requireCap('pos.use'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `UPDATE shifts SET status = 'closed', closing_cash = $1, closed_at = now() WHERE id = $2 AND status = 'open' RETURNING *`,
+    [num(req.body.closing_cash, 0), req.params.id]
+  );
+  if (!rows[0]) return res.status(400).json({ error: 'shift_not_open' });
+  res.json({ shift: rows[0] });
 }));
 
 /* ---------------- expenses ---------------- */
