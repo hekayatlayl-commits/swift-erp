@@ -236,10 +236,8 @@ tbody tr:hover{background:var(--grey)}
 .card,.stat{box-shadow:0 6px 18px rgba(14,26,43,.05)}
 html[data-theme="dark"] .top{background:var(--white)}
 html[data-theme="dark"] .main{background:#101216}
-@media (max-width:960px){
+@media (max-width:820px){
   .side{background:#0e1a2b}
-  .top{margin:10px 10px 0; padding:8px 10px}
-  .ws-chip,.role-chip,.who-name{display:none}
 }
 .drawerbar{display:flex;align-items:center;gap:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin-bottom:12px;box-shadow:0 6px 18px rgba(14,26,43,.05);flex-wrap:wrap}
 .drawer-chip{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
@@ -249,3 +247,103 @@ html[data-theme="dark"] .main{background:#101216}
 .pay-split label{font-size:11.5px}
 .line .neg{color:var(--amber);font-weight:700}
 .branch-switch{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12.5px;background:var(--white);color:var(--ink);font-family:var(--body);max-width:150px}
+
+
+/* ================= mobile (<=820px) ================= */
+.who{background:none;border:0;padding:0;cursor:pointer;font-family:var(--body)}
+.notif-panel{position:absolute; top:calc(100% + 10px); inset-inline-end:12px; background:var(--white); border:1px solid var(--line); border-radius:14px;
+  box-shadow:var(--shadow); padding:6px; min-width:250px; max-width:86vw; z-index:46}
+.notif-row{display:flex; align-items:center; gap:8px; padding:9px 10px; font-size:13px; border-radius:9px}
+.notif-row i{color:var(--orange); font-size:16px}
+.notif-row:hover{background:var(--grey)}
+.cart-bar{display:none}
+
+@media (max-width:820px){
+  /* --- header: one compact row --- */
+  .top{flex-wrap:nowrap; gap:8px; padding:8px 10px; margin:8px 8px 0; border-radius:14px; top:8px}
+  .top h1{font-size:15px; gap:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  .top h1 i{font-size:17px}
+  .top .icon{width:34px; height:34px; flex:0 0 auto; font-size:16px}
+  .top-right{gap:6px; flex-wrap:nowrap; position:relative; margin-inline-start:auto}
+  .top-extra{display:none; position:absolute; top:calc(100% + 10px); inset-inline-end:0; background:var(--white); border:1px solid var(--line);
+    border-radius:14px; box-shadow:var(--shadow); padding:10px; flex-direction:column; align-items:stretch; gap:8px; min-width:236px; z-index:45}
+  .top-extra.open{display:flex}
+  .top-extra .ws-chip{display:flex; justify-content:flex-start; font-size:13px}
+  .top-extra .branch-switch{max-width:none; width:100%}
+  .top-extra .role-chip{align-self:flex-start}
+  .top-extra .icon{width:100%; height:40px; justify-content:flex-start; padding:0 10px; border:0; border-radius:10px}
+  .top-extra .icon:hover{background:var(--grey)}
+  .who-name{display:none}
+  .notif-panel{inset-inline-end:0; min-width:min(280px, 88vw)}
+
+  /* --- sidebar drawer --- */
+  .side{width:266px}
+  .scrim{display:none; position:fixed; inset:0; background:rgba(10,16,26,.45); z-index:55}
+  .side.open + .scrim, .scrim.on{display:block}
+
+  /* --- content --- */
+  .content{padding:10px; gap:12px}
+  .demo-banner{padding:8px 12px; font-size:12px}
+  .card{padding:14px; border-radius:12px}
+  .card h3{font-size:14.5px}
+
+  /* --- stat cards --- */
+  .g4{grid-template-columns:repeat(2,1fr); gap:10px}
+  .g3,.g2{grid-template-columns:1fr}
+  .stat{padding:14px; min-height:92px; display:flex; flex-direction:column; justify-content:space-between}
+  .stat .lbl{font-size:11.5px; line-height:1.35}
+  .stat .val{font-size:25px; margin-top:6px; line-height:1.1; word-break:break-word}
+  .stat .val small{font-size:11.5px}
+
+  /* --- tables become cards --- */
+  .tbl-wrap{overflow:visible; margin:0}
+  table{display:block; font-size:13.5px}
+  thead{display:none}
+  tbody,tr,td{display:block; width:100%}
+  tbody{display:grid; gap:10px}
+  tbody tr{border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--white); box-shadow:0 4px 12px rgba(14,26,43,.04)}
+  tbody tr:hover{background:var(--white)}
+  td{border:0; padding:5px 0; display:flex; align-items:center; justify-content:space-between; gap:14px; text-align:end}
+  td:before{content:attr(data-label); color:var(--soft); font-size:12px; font-weight:600; text-align:start; flex:0 0 auto}
+  td:empty, td[data-label=""]{display:none}
+  td:last-child:has(.btn) {justify-content:flex-end; gap:8px; padding-top:8px}
+  td .btn{flex:0 0 auto}
+  .empty{font-size:13px; padding:18px}
+
+  /* --- POS on mobile: search top, 2-up grid, cart bottom sheet --- */
+  .posv2{display:block; padding-bottom:64px}
+  .pos-main{padding:12px}
+  .pos-main .row{gap:8px}
+  .pos-main .search{min-width:0; flex:1 1 100%}
+  #posBarcode{max-width:none !important; flex:1 1 100%}
+  .pos-grid{grid-template-columns:repeat(2,1fr); gap:8px; max-height:none; overflow:visible}
+  .pcard{padding:8px; gap:3px}
+  .pcard strong{font-size:12.5px; min-height:32px}
+  .pimg{height:64px}
+  .pcard .pp{font-size:14px}
+  .chips{gap:6px}
+  .chip{padding:6px 12px; font-size:12.5px}
+  .cartv2{position:fixed; inset-inline:0; inset-block-end:0; top:auto; z-index:52; border-radius:18px 18px 0 0; padding:0 14px 14px;
+    max-height:82vh; overflow:auto; transform:translateY(calc(100% - 56px)); transition:transform .22s ease; box-shadow:0 -12px 30px rgba(10,16,26,.22)}
+  .cartv2.open{transform:none}
+  .cart-bar{display:flex; align-items:center; gap:8px; position:sticky; top:0; margin:0 -14px 8px; padding:16px 14px 12px;
+    background:var(--white); border-bottom:1px solid var(--line); font-size:13.5px; font-weight:700; cursor:pointer; border-radius:18px 18px 0 0}
+  .cart-bar i{color:var(--orange)}
+  .cart-bar b{font-family:var(--display)}
+  .cartlines{max-height:34vh}
+  .pay-split{grid-template-columns:repeat(3,1fr); gap:6px}
+
+  /* --- forms & filters --- */
+  .row{gap:8px}
+  .btn{padding:10px 14px; font-size:14px}
+  .field label{font-size:12.5px}
+  input,select,textarea{font-size:16px; padding:10px 12px}
+  .modal-box{padding:16px; max-height:92vh}
+  .tabs button{padding:8px 12px; font-size:13px}
+}
+
+@media (max-width:430px){
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .stat .val{font-size:22px}
+  .top h1{font-size:14px}
+}

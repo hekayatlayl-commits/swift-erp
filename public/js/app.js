@@ -266,24 +266,29 @@
             <div class="side-meta">v1.4 · ${esc(state.user ? state.user.email : '')}</div>
           </div>
         </aside>
+        <div class="scrim" id="scrim"></div>
         <div class="main">
           <header class="top">
-            <button class="icon" id="menuBtn"><i class="ti ti-menu-2"></i></button>
+            <button class="icon" id="menuBtn" aria-label="menu"><i class="ti ti-menu-2"></i></button>
             <h1><i class="ti ${((NAV.find((n) => n.key === activeKey) || {}).icon) || 'ti-point'}"></i>${e(title)}</h1>
             <div class="top-right">
-              <span class="ws-chip"><i class="ti ti-building-warehouse"></i>${esc((state.cfg && state.cfg.branch && state.cfg.branch.name) || 'الفرع الرئيسي')}</span>
-              ${state.cfg && state.cfg.shift ? `<span class="ws-chip"><i class="ti ti-clock-hour-4"></i>وردية #${state.cfg.shift}</span>` : ''}
-              ${state.cfg && state.cfg.branches && state.cfg.branches.length ? `<select id="branchSwitch" class="branch-switch" title="تبديل الفرع">
-                ${state.cfg.branches.map((b) => `<option value="${b.id}" ${state.cfg.branch && state.cfg.branch.id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
-                <option value="all" ${S_branchAll() ? 'selected' : ''}>كل الفروع</option>
-              </select>` : ''}
-              <span class="role-chip">${esc(role)}</span>
-              <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
-              <button class="icon" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
-              <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
-              <span class="who"><span class="avatar">${e(initials)}</span><span class="who-name">${e(state.user ? state.user.name : '')}</span></span>
-              <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
+              <button class="icon" id="bellBtn" title="إشعارات"><i class="ti ti-bell"></i></button>
+              <div class="top-extra" id="topExtra">
+                <span class="ws-chip"><i class="ti ti-building-warehouse"></i>${esc((state.cfg && state.cfg.branch && state.cfg.branch.name) || 'الفرع الرئيسي')}</span>
+                ${state.cfg && state.cfg.shift ? `<span class="ws-chip"><i class="ti ti-clock-hour-4"></i>وردية #${state.cfg.shift}</span>` : ''}
+                ${state.cfg && state.cfg.branches && state.cfg.branches.length ? `<select id="branchSwitch" class="branch-switch" title="تبديل الفرع">
+                  ${state.cfg.branches.map((b) => `<option value="${b.id}" ${state.cfg.branch && state.cfg.branch.id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+                  <option value="all" ${S_branchAll() ? 'selected' : ''}>كل الفروع</option>
+                </select>` : ''}
+                <span class="role-chip">${esc(role)}</span>
+                <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
+                <button class="icon" id="themeBtn" title="theme"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
+                <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
+                <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
+              </div>
+              <button class="who" id="whoBtn"><span class="avatar">${e(initials)}</span><span class="who-name">${e(state.user ? state.user.name : '')}</span></button>
             </div>
+            <div class="notif-panel" id="notifPanel" hidden></div>
           </header>
           ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i> نسخة تجريبية — البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية. <a href="#" id="resetDemo">مسح وإعادة تعيين بيانات الديمو</a></div>` : ''}
           <div class="content" id="content">${body}</div>
@@ -299,9 +304,38 @@
   function bindShell() {
     const side = document.getElementById('side');
     const mb = document.getElementById('menuBtn');
-    if (mb) mb.onclick = () => side.classList.toggle('open');
+    const scrim = document.getElementById('scrim');
+    if (mb) mb.onclick = () => {
+      const open = side.classList.toggle('open');
+      if (scrim) scrim.classList.toggle('on', open);
+    };
+    if (scrim) scrim.onclick = () => { side.classList.remove('open'); scrim.classList.remove('on'); };
     document.querySelectorAll('[data-nav]').forEach((a) => {
-      a.onclick = (ev) => { ev.preventDefault(); navigate(a.getAttribute('href')); side.classList.remove('open'); };
+      a.onclick = (ev) => { ev.preventDefault(); navigate(a.getAttribute('href')); side.classList.remove('open'); const sc = document.getElementById('scrim'); if (sc) sc.classList.remove('on'); };
+    });
+    const who = document.getElementById('whoBtn');
+    const extra = document.getElementById('topExtra');
+    if (who && extra) who.onclick = (ev) => { ev.stopPropagation(); extra.classList.toggle('open'); };
+    const bell = document.getElementById('bellBtn');
+    if (bell) bell.onclick = async (ev) => {
+      ev.stopPropagation();
+      const panel = document.getElementById('notifPanel');
+      panel.hidden = !panel.hidden;
+      if (panel.hidden) return;
+      panel.innerHTML = '<div class="muted" style="padding:8px">جاري التحميل…</div>';
+      try {
+        const ov = await api('/api/reports/overview?days=30');
+        const items = [];
+        if (ov && ov.lowStock && ov.lowStock.length) items.push(`<div class="notif-row"><i class="ti ti-alert-triangle"></i> ${ov.lowStock.length} صنف وصل حد الطلب</div>`);
+        if (ov && ov.stats && ov.stats.pendingApprovals) items.push(`<div class="notif-row"><i class="ti ti-checkup-list"></i> ${ov.stats.pendingApprovals} عملية مستنية موافقة</div>`);
+        if (S.cfg && !S.cfg.shift) items.push('<div class="notif-row"><i class="ti ti-clock-hour-4"></i> مفيش وردية مفتوحة</div>');
+        panel.innerHTML = items.join('') || '<div class="muted" style="padding:8px">مفيش إشعارات جديدة</div>';
+      } catch (e) { panel.innerHTML = '<div class="muted" style="padding:8px">تعذر التحميل</div>'; }
+    };
+    document.addEventListener('click', (ev) => {
+      const panel = document.getElementById('notifPanel');
+      if (panel && !panel.hidden && !panel.contains(ev.target) && ev.target.id !== 'bellBtn') panel.hidden = true;
+      if (extra && extra.classList.contains('open') && !extra.contains(ev.target) && ev.target.closest('#whoBtn') === null) extra.classList.remove('open');
     });
     const lb = document.getElementById('langBtn');
     if (lb) lb.onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); render(); };
@@ -1261,6 +1295,7 @@
           </div>
         </div>
         <div class="card cartv2">
+          <div class="cart-bar" id="cartBar"><i class="ti ti-shopping-cart"></i> <span>السلة (<b id="cartCountBar">0</b>)</span><span class="spacer"></span><b id="cartTotalBar">0</b><i class="ti ti-chevron-up"></i></div>
           <div class="row" style="margin-bottom:8px">
             <h3 style="margin:0"><i class="ti ti-shopping-cart"></i>${t('cart')}</h3>
             <div class="spacer"></div>
@@ -2430,6 +2465,7 @@
           </div>
         </div>
         <div class="card cartv2">
+          <div class="cart-bar" id="cartBar"><i class="ti ti-shopping-cart"></i> <span>السلة (<b id="cartCountBar">0</b>)</span><span class="spacer"></span><b id="cartTotalBar">0</b><i class="ti ti-chevron-up"></i></div>
           <h3 style="margin:0 0 8px"><i class="ti ti-shopping-cart"></i>${t('cart')}</h3>
           <div id="cartLines" class="cartlines"></div>
           <div class="field" style="margin-top:8px"><label>${t('customer')}</label>
@@ -2884,6 +2920,32 @@
   }
 
   let renderSeq = 0;
+  function wireMobile() {
+    document.querySelectorAll('table').forEach((tb) => {
+      const heads = Array.from(tb.querySelectorAll('thead th')).map((th) => th.innerText.trim());
+      if (!heads.length) return;
+      tb.querySelectorAll('tbody tr').forEach((tr) => {
+        Array.from(tr.children).forEach((td, i) => { if (heads[i] && !td.dataset.label) td.dataset.label = heads[i]; });
+      });
+    });
+    const bar = document.getElementById('cartBar');
+    const cart = document.querySelector('.cartv2');
+    if (bar && cart) {
+      bar.onclick = () => cart.classList.toggle('open');
+      const totalsEl = document.getElementById('posTotals');
+      const out = document.getElementById('cartTotalBar');
+      const sync = () => {
+        if (!totalsEl || !out) return;
+        const big = totalsEl.querySelector('.big');
+        out.textContent = big ? big.innerText.replace(/[^\d.,٫]/g, '').trim() : '';
+        const n = document.getElementById('cartCountBar');
+        if (n) n.textContent = String((document.getElementById('cartLines') || { children: [] }).children.length);
+      };
+      if (totalsEl) new MutationObserver(sync).observe(totalsEl, { childList: true, subtree: true, characterData: true });
+      sync();
+    }
+  }
+
   async function render() {
     if (!S.user) { renderLogin(); return; }
     applyTheme();
@@ -2902,6 +2964,7 @@
       if (seq !== renderSeq) return;
       appEl.innerHTML = shell(route.key, view.title, view.html);
       bindShell();
+      wireMobile();
       if (view.bind) view.bind();
     } catch (err) {
       if (seq !== renderSeq) return;

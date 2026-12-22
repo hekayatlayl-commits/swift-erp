@@ -177,7 +177,6 @@ app.get('/api/settings', requireCap('settings.manage'), wrap(async (req, res) =>
 }));
 
 app.put('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
-  if (req.user.tenant !== 'real') return res.status(403).json({ error: 'demo_readonly' });
   const patch = req.body && typeof req.body === 'object' ? req.body : {};
   const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en', 'tax_number', 'logo_text', 'approval_threshold'];
   const clean = {};
