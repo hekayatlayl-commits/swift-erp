@@ -11,7 +11,7 @@ app.set('trust proxy', 1);
 app.use(compression());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m', etag: true }));
 
 // every request runs inside the tenant context of its session (default: demo)
 app.use((req, res, next) => {
