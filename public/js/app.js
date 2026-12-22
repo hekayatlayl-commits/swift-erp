@@ -110,7 +110,7 @@
     const isGet = !opts || !opts.method || opts.method === 'GET';
     if (isGet) {
       const hit = memo.get(path);
-      if (hit && Date.now() - hit.at < 8000) return hit.data;
+      if (hit && Date.now() - hit.at < 8000) return await hit.data;
     } else {
       memo.clear();
     }
@@ -136,8 +136,13 @@
       throw Object.assign(new Error(code), { code, data });
     }
     const out = data || {};
-    if (isGet) memo.set(path, { at: Date.now(), data: out });
+    if (isGet) memo.set(path, { at: Date.now(), data: Promise.resolve(out) });
     return out;
+  }
+
+  function prefetch(path) {
+    if (!path || memo.has(path)) return;
+    memo.set(path, { at: Date.now(), data: api(path).catch((err) => { memo.delete(path); throw err; }) });
   }
 
   function errMsg(err) {
@@ -2404,6 +2409,7 @@
 
   async function boot() {
     applyTheme();
+    prefetch('/api/reports/overview');
     try {
       const cfg = await api('/api/public/config');
       S.cfg = cfg;
