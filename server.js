@@ -151,7 +151,7 @@ app.get('/api/public/config', wrap(async (req, res) => {
     );
     branch = br.rows[0] || null;
     if (['admin', 'manager'].includes(user.role)) {
-      const all = await db.pool.query('SELECT id, name FROM branches WHERE active = true ORDER BY is_default DESC, id');
+      const all = await db.pool.query('SELECT id, name FROM branches ORDER BY is_default DESC, id');
       branches = all.rows;
     }
     const sh = await db.pool.query(`SELECT id FROM shifts WHERE status = 'open' ORDER BY id DESC LIMIT 1`);
@@ -163,7 +163,8 @@ app.get('/api/public/config', wrap(async (req, res) => {
     currency: s.currency,
     currencySymbol: s.currency_symbol,
     taxRate: num(s.tax_rate),
-    user: user ? { id: user.id, name: user.name, email: user.email, role: user.role, tenant: user.tenant } : null
+    user: user ? { id: user.id, name: user.name, email: user.email, role: user.role, tenant: user.tenant, branch_id: user.branch_id || null } : null,
+    branch, branches, shift
   });
 }));
 
