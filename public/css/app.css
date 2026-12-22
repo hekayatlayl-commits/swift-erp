@@ -248,3 +248,4 @@ html[data-theme="dark"] .main{background:#101216}
 .pay-split .field{margin:0}
 .pay-split label{font-size:11.5px}
 .line .neg{color:var(--amber);font-weight:700}
+.branch-switch{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12.5px;background:var(--white);color:var(--ink);font-family:var(--body);max-width:150px}

@@ -55,7 +55,7 @@ async function currentUser(req) {
   if (!payload || !payload.uid) return null;
   const tenant = payload.tenant === 'real' ? 'real' : 'demo';
   const rows = await cached(`user:${tenant}:${payload.uid}`, 30000, async () => {
-    const r = await db.pools[tenant].query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
+    const r = await db.pools[tenant].query('SELECT u.id, u.name, u.email, u.role, u.active, u.branch_id, b.name AS branch_name FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = $1', [payload.uid]);
     return r.rows;
   });
   const user = rows[0];
@@ -141,6 +141,22 @@ app.get('/api/public/config', wrap(async (req, res) => {
   const tenant = db.currentTenant();
   const s = await cached(`settings:${tenant}`, 10000, () => db.getSettings());
   const user = await currentUser(req).catch(() => null);
+  let branch = null;
+  let branches = [];
+  let shift = null;
+  if (user) {
+    const br = await db.pool.query(
+      `SELECT b.id, b.name FROM branches b WHERE b.id = coalesce($1::int, (SELECT id FROM branches ORDER BY is_default DESC, id LIMIT 1))`,
+      [user.branch_id]
+    );
+    branch = br.rows[0] || null;
+    if (['admin', 'manager'].includes(user.role)) {
+      const all = await db.pool.query('SELECT id, name FROM branches WHERE active = true ORDER BY is_default DESC, id');
+      branches = all.rows;
+    }
+    const sh = await db.pool.query(`SELECT id FROM shifts WHERE status = 'open' ORDER BY id DESC LIMIT 1`);
+    shift = sh.rows[0] ? sh.rows[0].id : null;
+  }
   res.json({
     brand: s.brand_name,
     brandAr: s.brand_name_ar,
@@ -286,10 +302,13 @@ app.post('/api/products/:id/adjust', requireCap('inventory.write'), wrap(async (
 }));
 
 app.get('/api/inventory/movements', requireCap('inventory.read'), wrap(async (req, res) => {
+  const scope = await effectiveBranch(req);
   const { rows } = await db.pool.query(
     `SELECT m.*, p.name AS product_name, u.name AS user_name FROM inventory_movements m
      LEFT JOIN products p ON p.id = m.product_id LEFT JOIN users u ON u.id = m.user_id
-     ORDER BY m.id DESC LIMIT 200`
+     WHERE ($1::int IS NULL OR p.id IN (SELECT product_id FROM branch_stock WHERE branch_id = $1::int))
+     ORDER BY m.id DESC LIMIT 200`,
+    [scope.all ? null : scope.id]
   );
   res.json({ movements: rows });
 }));
@@ -481,6 +500,8 @@ app.post('/api/purchases', requireCap('purchases.write'), wrap(async (req, res) 
 app.get('/api/sales', requireCap('sales.read'), wrap(async (req, res) => {
   const params = [];
   const where = [];
+  const scope = await effectiveBranch(req);
+  if (!scope.all && scope.id) { params.push(scope.id); where.push(`s.branch_id = $${params.length}`); }
   if (req.query.from) { params.push(req.query.from); where.push(`s.created_at >= $${params.length}`); }
   if (req.query.to) { params.push(req.query.to); where.push(`s.created_at <= $${params.length}`); }
   if (req.query.q) {
@@ -557,7 +578,8 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     const change = method === 'cash' || method === 'mixed' ? Math.max(0, round2(paid - total)) : 0;
     const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
     const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
-    const branchId = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
+    const scope = await effectiveBranch(req);
+    const branchId = scope.all ? await defaultBranchId() : (scope.id || await defaultBranchId());
     const sale = await client.query(
       `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11,$12,$13) RETURNING *`,
@@ -641,11 +663,12 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
 
 app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, res) => {
   const days = Math.min(Math.max(num(req.query.days, 30), 1), 365);
-  const key = `overview:${db.currentTenant()}:${days}`;
+  const scope = await effectiveBranch(req);
+  const key = `overview:${db.currentTenant()}:${days}:${scope.all ? 'all' : scope.id}`;
   const payload = await cached(key, 20000, async () => {
     const { rows } = await db.pool.query(
       `WITH s AS (
-         SELECT * FROM sales WHERE status = 'completed'
+         SELECT * FROM sales WHERE status = 'completed' AND ($2::int IS NULL OR branch_id = $2::int)
        ), t AS (
          SELECT
            coalesce(sum(total) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0)::float8 AS today,
@@ -710,7 +733,7 @@ app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, re
               row_to_json(prof) AS profit, row_to_json(st) AS stock, low.data AS low_stock,
               cash.data AS cashiers, row_to_json(cnt) AS counts, recent.data AS recent
        FROM t, series, top, pays, prof, st, low, cash, cnt, recent`,
-      [days]
+      [days, scope.all ? null : scope.id]
     );
     const r = rows[0];
     return {
@@ -736,7 +759,10 @@ app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, re
 /* ---------------- users ---------------- */
 
 app.get('/api/users', requireCap('users.manage'), wrap(async (req, res) => {
-  const { rows } = await db.pool.query('SELECT id, name, email, role, active, created_at FROM users ORDER BY id');
+  const { rows } = await db.pool.query(
+    `SELECT u.id, u.name, u.email, u.role, u.active, u.created_at, u.branch_id, b.name AS branch_name
+     FROM users u LEFT JOIN branches b ON b.id = u.branch_id ORDER BY u.id`
+  );
   res.json({ users: rows });
 }));
 
@@ -749,8 +775,8 @@ app.post('/api/users', requireCap('users.manage'), wrap(async (req, res) => {
   const exists = await db.pool.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
   if (exists.rows[0]) return res.status(400).json({ error: 'email_taken' });
   const { rows } = await db.pool.query(
-    'INSERT INTO users (name, email, pass_hash, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role, active',
-    [name, email, hashPassword(password), role]
+    'INSERT INTO users (name, email, pass_hash, role, branch_id) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, email, role, active, branch_id',
+    [name, email, hashPassword(password), role, req.body.branch_id ? num(req.body.branch_id) : null]
   );
   res.json({ user: rows[0] });
 }));
@@ -761,6 +787,7 @@ app.put('/api/users/:id', requireCap('users.manage'), wrap(async (req, res) => {
   const params = [];
   if (req.body.name) { params.push(String(req.body.name).trim()); fields.push(`name = $${params.length}`); }
   if (req.body.role && ['admin', 'manager', 'cashier', 'viewer'].includes(req.body.role)) { params.push(req.body.role); fields.push(`role = $${params.length}`); }
+  if (req.body.branch_id !== undefined) { params.push(req.body.branch_id ? num(req.body.branch_id) : null); fields.push(`branch_id = $${params.length}`); }
   if (req.body.active !== undefined) { params.push(Boolean(req.body.active)); fields.push(`active = $${params.length}`); }
   if (req.body.password) {
     if (String(req.body.password).length < 6) return res.status(400).json({ error: 'password_too_short' });
@@ -902,6 +929,27 @@ async function defaultBranchId() {
   const alt = await db.pool.query('SELECT id FROM branches ORDER BY id LIMIT 1');
   return alt.rows[0] ? alt.rows[0].id : null;
 }
+
+async function effectiveBranch(req) {
+  const def = await defaultBranchId();
+  const user = req.user || {};
+  const canSwitch = ['admin', 'manager'].includes(user.role);
+  if (canSwitch) {
+    const q = req.query.branch || parseCookies(req).sw_branch;
+    if (q === 'all') return { id: null, all: true, canSwitch };
+    if (q && num(q)) return { id: num(q), all: false, canSwitch };
+    return { id: user.branch_id || def, all: false, canSwitch };
+  }
+  return { id: user.branch_id || def, all: false, canSwitch };
+}
+
+app.post('/api/session/branch', requireAuth, wrap(async (req, res) => {
+  if (!['admin', 'manager'].includes(req.user.role)) return res.status(403).json({ error: 'forbidden' });
+  const value = String(req.body.branch || '');
+  if (value !== 'all' && !num(value)) return res.status(400).json({ error: 'invalid_branch' });
+  res.append('Set-Cookie', `sw_branch=${encodeURIComponent(value)}; Path=/; SameSite=Lax; Max-Age=${30 * 86400}`);
+  res.json({ ok: true, branch: value });
+}));
 
 app.get('/api/branches', requireAuth, wrap(async (req, res) => {
   const { rows } = await db.pool.query(
@@ -1191,6 +1239,8 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
 
 app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) => {
   const day = req.query.date || null;
+  const scope = await effectiveBranch(req);
+  const bid = scope.all ? null : scope.id;
   const [sales] = (await db.pool.query(
     `SELECT coalesce(sum(total) FILTER (WHERE payment_method = 'cash'), 0)::float8 AS cash_in,
             coalesce(sum(total) FILTER (WHERE payment_method = 'card'), 0)::float8 AS card_in,

@@ -271,7 +271,12 @@
             <button class="icon" id="menuBtn"><i class="ti ti-menu-2"></i></button>
             <h1><i class="ti ${((NAV.find((n) => n.key === activeKey) || {}).icon) || 'ti-point'}"></i>${e(title)}</h1>
             <div class="top-right">
-              <span class="ws-chip"><i class="ti ti-building-store"></i>${esc(brand)}</span>
+              <span class="ws-chip"><i class="ti ti-building-warehouse"></i>${esc((state.cfg && state.cfg.branch && state.cfg.branch.name) || 'الفرع الرئيسي')}</span>
+              ${state.cfg && state.cfg.shift ? `<span class="ws-chip"><i class="ti ti-clock-hour-4"></i>وردية #${state.cfg.shift}</span>` : ''}
+              ${state.cfg && state.cfg.branches && state.cfg.branches.length ? `<select id="branchSwitch" class="branch-switch" title="تبديل الفرع">
+                ${state.cfg.branches.map((b) => `<option value="${b.id}" ${state.cfg.branch && state.cfg.branch.id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+                <option value="all" ${S_branchAll() ? 'selected' : ''}>كل الفروع</option>
+              </select>` : ''}
               <span class="role-chip">${esc(role)}</span>
               <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
               <button class="icon" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
@@ -285,6 +290,10 @@
           <footer class="app-foot">${esc(brand)} ERP · v1.4 · ${new Date().getFullYear()}</footer>
         </div>
       </div>`;
+  }
+
+  function S_branchAll() {
+    return document.cookie.split(';').some((c) => c.trim() === 'sw_branch=all');
   }
 
   function bindShell() {
@@ -303,6 +312,14 @@
     if (ob) ob.onclick = doLogout;
     const ob2 = document.getElementById('logoutBtn2');
     if (ob2) ob2.onclick = (ev) => { ev.preventDefault(); doLogout(); };
+    const bs = document.getElementById('branchSwitch');
+    if (bs) bs.onchange = async () => {
+      await fetch('/api/session/branch', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ branch: bs.value }) });
+      memo.clear();
+      const cfg = await api('/api/public/config');
+      S.cfg = cfg; S.user = cfg.user;
+      render();
+    };
     const rd = document.getElementById('resetDemo');
     if (rd) rd.onclick = async (ev) => {
       ev.preventDefault();
@@ -1112,13 +1129,14 @@
     const rows = list.users.map((u) => `<tr>
       <td><strong>${esc(u.name)}</strong><div class="muted">${esc(u.email)}</div></td>
       <td><span class="tag orange">${esc(u.role)}</span></td>
+      <td>${esc(u.branch_name || '—')}</td>
       <td><span class="tag ${u.active ? 'ok' : 'red'}">${esc(u.active ? t('active') : t('inactive'))}</span></td>
       <td class="row end"><button class="btn sm ghost" data-edit="${u.id}"><i class="ti ti-pencil"></i></button>
       <button class="btn sm danger" data-del="${u.id}"><i class="ti ti-trash"></i></button></td></tr>`).join('');
     const html = `
       <div class="row"><div class="spacer"></div><button class="btn primary" id="addU"><i class="ti ti-plus"></i>${t('addUser')}</button></div>
       <div class="card"><div class="tbl-wrap"><table>
-        <thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('status')}</th><th></th></tr></thead>
+        <thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>الفرع</th><th>${t('status')}</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div></div>`;
     const bind = () => {
       const roleOpts = (sel) => ['admin', 'manager', 'cashier', 'viewer'].map((r) => `<option value="${r}" ${sel === r ? 'selected' : ''}>${r}</option>`).join('');
@@ -1127,6 +1145,8 @@
           <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(u ? u.name : '')}"></div>
           ${u ? '' : `<div class="field"><label>${t('email')}</label><input name="email" type="email" required></div>`}
           <div class="field"><label>${t('role')}</label><select name="role">${roleOpts(u ? u.role : 'cashier')}</select></div>
+          <div class="field"><label>الفرع</label><select name="branch_id"><option value="">—</option>
+            ${(S.cfg && S.cfg.branches ? S.cfg.branches : []).map((b) => `<option value="${b.id}" ${u && Number(u.branch_id) === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
           <div class="field"><label>${t('password')}${u ? ' (اتركه فاضي للتغيير)' : ''}</label><input name="password" type="password" ${u ? '' : 'required minlength="6"'}></div>
           ${u ? `<div class="field"><label>${t('active')}</label><select name="active"><option value="true" ${u.active ? 'selected' : ''}>${t('active')}</option><option value="false" ${!u.active ? 'selected' : ''}>${t('inactive')}</option></select></div>` : ''}
           <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
