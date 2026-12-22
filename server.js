@@ -333,24 +333,59 @@ app.delete('/api/customers/:id', requireCap('customers.write'), wrap(async (req,
 }));
 
 app.get('/api/suppliers', requireCap('suppliers.read'), wrap(async (req, res) => {
-  const { rows } = await db.pool.query('SELECT * FROM suppliers ORDER BY id DESC LIMIT 200');
+  const { rows } = await db.pool.query(
+    `SELECT s.*,
+       (SELECT coalesce(sum(total), 0)::float8 FROM purchases p WHERE p.supplier_id = s.id) AS purchases_total,
+       (SELECT coalesce(sum(paid), 0)::float8 FROM purchases p WHERE p.supplier_id = s.id) AS paid_total,
+       (s.opening_balance + (SELECT coalesce(sum(total - paid), 0) FROM purchases p WHERE p.supplier_id = s.id))::float8 AS balance
+     FROM suppliers s ORDER BY s.id DESC LIMIT 200`
+  );
   res.json({ suppliers: rows });
+}));
+
+app.get('/api/suppliers/:id/statement', requireCap('suppliers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM suppliers WHERE id = $1', [req.params.id]);
+  const sup = rows[0];
+  if (!sup) return res.status(404).json({ error: 'not_found' });
+  const { rows: purchases } = await db.pool.query(
+    `SELECT id, number, created_at, total::float8, paid::float8, (total - paid)::float8 AS due
+     FROM purchases WHERE supplier_id = $1 ORDER BY created_at`,
+    [sup.id]
+  );
+  let running = num(sup.opening_balance);
+  const lines = purchases.map((p) => {
+    running = round2(running + p.due);
+    return { ...p, running };
+  });
+  const totalPurchases = purchases.reduce((s2, p) => s2 + p.total, 0);
+  const totalPaid = purchases.reduce((s2, p) => s2 + p.paid, 0);
+  res.json({
+    supplier: sup,
+    lines,
+    totals: { opening: num(sup.opening_balance), purchases: round2(totalPurchases), paid: round2(totalPaid), balance: round2(running) }
+  });
 }));
 
 app.post('/api/suppliers', requireCap('suppliers.write'), wrap(async (req, res) => {
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'name_required' });
   const { rows } = await db.pool.query(
-    'INSERT INTO suppliers (name, phone, email, address) VALUES ($1,$2,$3,$4) RETURNING *',
-    [name, req.body.phone || null, req.body.email || null, req.body.address || null]
+    `INSERT INTO suppliers (name, phone, email, address, code, contact_name, payment_terms_days, credit_limit, opening_balance, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    [name, req.body.phone || null, req.body.email || null, req.body.address || null, req.body.code || null,
+     req.body.contact_name || null, num(req.body.payment_terms_days, 0), num(req.body.credit_limit, 0),
+     num(req.body.opening_balance, 0), req.body.notes || null]
   );
   res.json({ supplier: rows[0] });
 }));
 
 app.put('/api/suppliers/:id', requireCap('suppliers.write'), wrap(async (req, res) => {
   const { rows } = await db.pool.query(
-    'UPDATE suppliers SET name=$1, phone=$2, email=$3, address=$4 WHERE id=$5 RETURNING *',
-    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null, req.params.id]
+    `UPDATE suppliers SET name=$1, phone=$2, email=$3, address=$4, code=$5, contact_name=$6,
+       payment_terms_days=$7, credit_limit=$8, opening_balance=$9, notes=$10 WHERE id=$11 RETURNING *`,
+    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null,
+     req.body.code || null, req.body.contact_name || null, num(req.body.payment_terms_days, 0),
+     num(req.body.credit_limit, 0), num(req.body.opening_balance, 0), req.body.notes || null, req.params.id]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
   res.json({ supplier: rows[0] });
@@ -802,7 +837,7 @@ app.get('/api/reports/shift/:id', requireCap('reports.read'), wrap(async (req, r
     [sh.opened_at, sh.closed_at]
   )).rows;
   const [exp] = (await db.pool.query(
-    `SELECT coalesce(sum(amount),0)::float8 AS total FROM expenses WHERE created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)`,
+    `SELECT coalesce(sum(amount),0)::float8 AS total FROM expenses WHERE status = 'approved' AND created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)`,
     [sh.opened_at, sh.closed_at]
   )).rows;
   const cash = num(sales.cash);
@@ -1043,8 +1078,9 @@ app.get('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
   if (req.query.from) { params.push(req.query.from); where.push(`e.spent_on >= $${params.length}`); }
   if (req.query.to) { params.push(req.query.to); where.push(`e.spent_on <= $${params.length}`); }
   const { rows } = await db.pool.query(
-    `SELECT e.*, u.name AS user_name, b.name AS branch_name FROM expenses e
+    `SELECT e.*, u.name AS user_name, b.name AS branch_name, a.name AS approver_name FROM expenses e
      LEFT JOIN users u ON u.id = e.user_id LEFT JOIN branches b ON b.id = e.branch_id
+     LEFT JOIN users a ON a.id = e.approved_by
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY e.spent_on DESC, e.id DESC LIMIT 200`,
     params
@@ -1052,15 +1088,46 @@ app.get('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
   res.json({ expenses: rows });
 }));
 
+app.get('/api/expense-categories', requireCap('reports.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM expense_categories ORDER BY name');
+  res.json({ categories: rows });
+}));
+
+app.post('/api/expense-categories', requireCap('reports.read'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  await db.pool.query('INSERT INTO expense_categories (name) VALUES ($1) ON CONFLICT (name) DO NOTHING', [name]);
+  res.json({ ok: true });
+}));
+
 app.post('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
   const amount = num(req.body.amount);
   if (!amount) return res.status(400).json({ error: 'amount_required' });
   const branch = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
+  const settings = await db.getSettings();
+  const threshold = num(settings.approval_threshold, 5000);
+  const needsApproval = amount >= threshold && !['admin', 'manager'].includes(req.user.role);
   const { rows } = await db.pool.query(
-    `INSERT INTO expenses (spent_on, category, description, amount, method, user_id, branch_id)
-     VALUES (coalesce($1::date, current_date), $2, $3, $4, $5, $6, $7) RETURNING *`,
-    [req.body.spent_on || null, String(req.body.category || 'عام'), String(req.body.description || ''), amount, req.body.method === 'card' ? 'card' : 'cash', req.user.id, branch]
+    `INSERT INTO expenses (spent_on, category, description, amount, method, user_id, branch_id, account, reference, attachment_url, status, approved_by, approved_at)
+     VALUES (coalesce($1::date, current_date), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+    [req.body.spent_on || null, String(req.body.category || 'عام'), String(req.body.description || ''), amount,
+     req.body.method === 'card' ? 'card' : 'cash', req.user.id, branch,
+     req.body.account || null, req.body.reference || null, req.body.attachment_url || null,
+     needsApproval ? 'pending' : 'approved',
+     needsApproval ? null : req.user.id, needsApproval ? null : new Date()]
   );
+  if (req.body.category) {
+    await db.pool.query('INSERT INTO expense_categories (name) VALUES ($1) ON CONFLICT (name) DO NOTHING', [String(req.body.category)]).catch(() => {});
+  }
+  res.json({ expense: rows[0], needsApproval });
+}));
+
+app.post('/api/expenses/:id/approve', requireCap('settings.manage'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `UPDATE expenses SET status = 'approved', approved_by = $1, approved_at = now() WHERE id = $2 RETURNING *`,
+    [req.user.id, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
   res.json({ expense: rows[0] });
 }));
 
@@ -1101,7 +1168,7 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
   )).rows;
   const expenseRows = (await db.pool.query(
     `SELECT category, coalesce(sum(amount), 0)::float8 AS total FROM expenses
-     WHERE ($1::date IS NULL OR spent_on >= $1::date) AND ($2::date IS NULL OR spent_on <= $2::date)
+     WHERE status = 'approved' AND ($1::date IS NULL OR spent_on >= $1::date) AND ($2::date IS NULL OR spent_on <= $2::date)
      GROUP BY category ORDER BY total DESC`,
     [from, to]
   )).rows;
@@ -1134,7 +1201,7 @@ app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) =
   const [exp] = (await db.pool.query(
     `SELECT coalesce(sum(amount) FILTER (WHERE method = 'cash'), 0)::float8 AS cash_out,
             coalesce(sum(amount), 0)::float8 AS total_out
-     FROM expenses WHERE spent_on = coalesce($1::date, current_date)`,
+     FROM expenses WHERE status = 'approved' AND spent_on = coalesce($1::date, current_date)`,
     [day]
   )).rows;
   res.json({
