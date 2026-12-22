@@ -657,7 +657,7 @@
         ${items.map((it) => `<tr><td>${esc(it.name)}<div style="font-size:11px;color:#666">${esc(it.qty)} × ${money(it.price)}</div></td><td class="num" style="text-align:end">${money(it.total)}</td></tr>`).join('')}
       </tbody></table>
       <div class="rc-tot"><span>${t('subtotal')}</span><span>${money(sale.subtotal)}</span></div>
-      ${Number(sale.discount) ? `<div class="rc-tot"><span>${t('discount')}</span><span>-${money(sale.discount)}</span></div>` : ''}
+      ${Number(sale.discount) ? `<div class="rc-tot"><span>${t('discount')}</span><span>${money(-sale.discount)}</span></div>` : ''}
       <div class="rc-tot"><span>${t('tax')}</span><span>${money(sale.tax)}</span></div>
       <div class="rc-tot rc-grand"><span>${t('total')}</span><span>${money(sale.total)} ${esc(cur())}</span></div>
       <div class="rc-tot"><span>${t('paid')} (${esc(sale.payment_method)})</span><span>${money(sale.paid)}</span></div>
@@ -791,7 +791,7 @@
         const tt = totals();
         totalsEl.innerHTML = `
           <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
-          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">${money(-tt.disc)}</span></div>` : ''}
           <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
           <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>`;
         linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { const l = cart[Number(b.getAttribute('data-plus'))]; l.qty += 1; paint(); }; });
@@ -1118,9 +1118,9 @@
             <tr><td>${t('revenue')}</td><td class="num">${money(d.revenue)}</td></tr>
             <tr><td>${t('discounts')}</td><td class="num">${money(d.discounts)}</td></tr>
             <tr><td>${t('taxCollected')}</td><td class="num">${money(d.taxCollected)}</td></tr>
-            <tr><td>${t('cogs')}</td><td class="num">-${money(d.cogs)}</td></tr>
+            <tr><td>${t('cogs')}</td><td class="num">${money(-d.cogs)}</td></tr>
             <tr><td><b>${t('grossProfit')}</b></td><td class="num"><b>${money(d.grossProfit)}</b></td></tr>
-            <tr><td>${t('expensesTotal')}</td><td class="num">-${money(d.expensesTotal)}</td></tr>
+            <tr><td>${t('expensesTotal')}</td><td class="num">${money(-d.expensesTotal)}</td></tr>
             <tr><td><b>${t('netProfit')}</b></td><td class="num"><b>${money(d.netProfit)}</b></td></tr>
             <tr><td>${t('margin')}</td><td class="num">${margin}%</td></tr>
             <tr><td>${t('salesCount')}</td><td class="num">${d.invoices}</td></tr>
@@ -1358,7 +1358,7 @@
         const tt = totals();
         totalsEl.innerHTML = `
           <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
-          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">${money(-tt.disc)}</span></div>` : ''}
           <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
           ${tt.ship ? `<div class="line"><span>${t('shipping')}</span><span class="num">${money(tt.ship)}</span></div>` : ''}
           <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>
@@ -2342,7 +2342,7 @@
                 <tr><td>مبيعات بطاقة</td><td class="num">${money(r.sales.card)}</td></tr>
                 <tr><td>مبيعات آجلة</td><td class="num">${money(r.sales.credit)}</td></tr>
                 <tr><td>عدد الفواتير</td><td class="num">${r.sales.invoices}</td></tr>
-                <tr><td>مصروفات نقدية</td><td class="num">-${money(r.expenses)}</td></tr>
+                <tr><td>مصروفات نقدية</td><td class="num">${money(-r.expenses)}</td></tr>
                 <tr><td><b>المتوقع في الدرج</b></td><td class="num"><b>${money(r.expected)}</b></td></tr>
                 <tr><td>المعدود</td><td class="num">${r.counted == null ? '—' : money(r.counted)}</td></tr>
                 <tr><td>الفرق</td><td class="num">${r.difference == null ? '—' : money(r.difference)}</td></tr>
@@ -2521,7 +2521,7 @@
         const tt = totals();
         totalsEl.innerHTML = `
           <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
-          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">${money(-tt.disc)}</span></div>` : ''}
           <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
           ${tt.ship ? `<div class="line"><span>${t('shipping')}</span><span class="num">${money(tt.ship)}</span></div>` : ''}
           <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>
