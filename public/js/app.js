@@ -105,13 +105,29 @@
   }
   function closeModal() { document.getElementById('modal').hidden = true; }
 
+  const memo = new Map();
   async function api(path, opts) {
-    const res = await fetch(path, {
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      ...opts,
-      body: opts && opts.body ? JSON.stringify(opts.body) : undefined
-    });
+    const isGet = !opts || !opts.method || opts.method === 'GET';
+    if (isGet) {
+      const hit = memo.get(path);
+      if (hit && Date.now() - hit.at < 8000) return hit.data;
+    } else {
+      memo.clear();
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(path, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
+        ...opts,
+        body: opts && opts.body ? JSON.stringify(opts.body) : undefined
+      });
+    } finally {
+      clearTimeout(timer);
+    }
     if (res.status === 401) { state.user = null; renderLogin(); throw new Error('unauthorized'); }
     let data = null;
     try { data = await res.json(); } catch (err) { data = null; }
@@ -119,7 +135,9 @@
       const code = (data && data.error) || 'error';
       throw Object.assign(new Error(code), { code, data });
     }
-    return data || {};
+    const out = data || {};
+    if (isGet) memo.set(path, { at: Date.now(), data: out });
+    return out;
   }
 
   function errMsg(err) {
@@ -2343,32 +2361,44 @@
     { path: '/app/settings', key: 'settings', cap: 'settings.manage', fn: viewSettings }
   ];
 
-  let rendering = false;
+  function skeleton() {
+    return `<div class="sk-grid">
+      ${Array.from({ length: 4 }).map(() => '<div class="sk-card"></div>').join('')}
+    </div>
+    <div class="sk-block"></div>
+    <div class="sk-block" style="height:220px"></div>`;
+  }
+
+  let renderSeq = 0;
   async function render() {
-    if (rendering) return;
     if (!S.user) { renderLogin(); return; }
-    rendering = true;
     applyTheme();
+    const seq = ++renderSeq;
     const path = (location.pathname.replace(/\/+$/, '') || '/app');
     const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
-    try {
-      if (!can(route.cap)) {
-        appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">${t('noPermission')}</div></div>`);
-        bindShell();
-        return;
-      }
-      appEl.innerHTML = shell(route.key, t(route.key), `<div class="boot" style="position:static;height:220px"><span class="spinner"></span></div>`);
+    if (!can(route.cap)) {
+      appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">${t('noPermission')}</div></div>`);
       bindShell();
+      return;
+    }
+    appEl.innerHTML = shell(route.key, t(route.key), skeleton());
+    bindShell();
+    try {
       const view = await route.fn();
+      if (seq !== renderSeq) return;
       appEl.innerHTML = shell(route.key, view.title, view.html);
       bindShell();
       if (view.bind) view.bind();
     } catch (err) {
+      if (seq !== renderSeq) return;
       if (err && err.message === 'unauthorized') return;
-      appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">${esc(errMsg(err))}</div></div>`);
+      const timedOut = err && (err.name === 'AbortError' || err.message === 'The user aborted a request.');
+      appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">
+        <div>${esc(timedOut ? 'الاتصال بطيء — حاول تاني' : errMsg(err))}</div>
+        <button class="btn primary sm" id="retryBtn" style="margin-top:10px">${t('apply')}</button></div></div>`);
       bindShell();
-    } finally {
-      rendering = false;
+      const rb = document.getElementById('retryBtn');
+      if (rb) rb.onclick = () => render();
     }
   }
 

@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('./lib/db');
@@ -7,6 +8,7 @@ const site = require('./lib/site');
 
 const app = express();
 app.set('trust proxy', 1);
+app.use(compression());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
@@ -52,11 +54,25 @@ async function currentUser(req) {
   const payload = readToken(cookies[COOKIE]);
   if (!payload || !payload.uid) return null;
   const tenant = payload.tenant === 'real' ? 'real' : 'demo';
-  const { rows } = await db.pools[tenant].query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
+  const rows = await cached(`user:${tenant}:${payload.uid}`, 30000, async () => {
+    const r = await db.pools[tenant].query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
+    return r.rows;
+  });
   const user = rows[0];
   if (!user || !user.active) return null;
   user.tenant = tenant;
   return user;
+}
+
+const memo = new Map();
+function cached(key, ttlMs, producer) {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.value);
+  return Promise.resolve(producer()).then((value) => {
+    memo.set(key, { at: Date.now(), value });
+    if (memo.size > 500) memo.clear();
+    return value;
+  });
 }
 
 function wrap(fn) {
@@ -569,109 +585,96 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
 
 app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, res) => {
   const days = Math.min(Math.max(num(req.query.days, 30), 1), 365);
-  const q = (sql, params = []) => db.pool.query(sql, params).then((r) => r.rows);
-
-  const [totals] = await q(
-    `SELECT
-       coalesce(sum(total) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0) AS today,
-       coalesce(count(*) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0) AS today_count,
-       coalesce(sum(total) FILTER (WHERE created_at >= now() - interval '7 days'), 0) AS week,
-       coalesce(sum(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS period,
-       coalesce(count(*) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS period_count,
-       coalesce(avg(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS avg_ticket
-     FROM sales WHERE status = 'completed'`,
-    [days]
-  );
-
-  const series = await q(
-    `SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS day,
-            round(sum(total)::numeric, 2) AS total, count(*)::int AS count
-     FROM sales WHERE status = 'completed' AND created_at >= now() - ($1 || ' days')::interval
-     GROUP BY 1 ORDER BY 1`,
-    [days]
-  );
-
-  const topProducts = await q(
-    `SELECT si.name, sum(si.qty)::float8 AS qty, round(sum(si.total)::numeric, 2) AS total
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id
-     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval
-     GROUP BY si.name ORDER BY total DESC LIMIT 8`,
-    [days]
-  );
-
-  const payments = await q(
-    `SELECT payment_method, round(sum(total)::numeric, 2) AS total, count(*)::int AS count
-     FROM sales WHERE status = 'completed' AND created_at >= now() - ($1 || ' days')::interval
-     GROUP BY payment_method ORDER BY total DESC`,
-    [days]
-  );
-
-  const [profit] = await q(
-    `SELECT round(coalesce(sum((si.price - si.cost) * si.qty), 0)::numeric, 2) AS gross_profit,
-            round(coalesce(sum(si.cost * si.qty), 0)::numeric, 2) AS cost_of_goods
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id
-     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval`,
-    [days]
-  );
-
-  const [stock] = await q(
-    `SELECT coalesce(sum(qty * cost), 0)::float8 AS stock_value,
-            coalesce(sum(qty), 0)::float8 AS stock_units,
-            count(*) FILTER (WHERE qty <= reorder)::int AS low_stock_count,
-            count(*)::int AS products_count
-     FROM products WHERE active = true`
-  );
-
-  const lowStock = await q(
-    `SELECT id, name, name_en, qty, reorder, unit FROM products WHERE active = true AND qty <= reorder ORDER BY qty ASC LIMIT 10`
-  );
-
-  const cashiers = await q(
-    `SELECT coalesce(u.name, '—') AS name, round(sum(s.total)::numeric, 2) AS total, count(*)::int AS count
-     FROM sales s LEFT JOIN users u ON u.id = s.user_id
-     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval
-     GROUP BY 1 ORDER BY total DESC LIMIT 6`,
-    [days]
-  );
-
-  const [counts] = await q(
-    `SELECT (SELECT count(*)::int FROM customers) AS customers,
-            (SELECT count(*)::int FROM suppliers) AS suppliers,
-            (SELECT round(coalesce(sum(total),0)::numeric,2) FROM purchases WHERE created_at >= now() - ($1 || ' days')::interval) AS purchases_total`,
-    [days]
-  );
-
-  const recent = await q(
-    `SELECT s.id, s.number, s.total, s.payment_method, s.created_at, c.name AS customer_name
-     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
-     WHERE s.status = 'completed' ORDER BY s.id DESC LIMIT 6`
-  );
-
-  res.json({
-    days,
-    totals: {
-      today: num(totals.today),
-      todayCount: num(totals.today_count),
-      week: num(totals.week),
-      period: num(totals.period),
-      periodCount: num(totals.period_count),
-      avgTicket: num(totals.avg_ticket)
-    },
-    series,
-    topProducts,
-    payments,
-    profit: { gross: num(profit.gross_profit), cogs: num(profit.cost_of_goods) },
-    stock: {
-      value: num(stock.stock_value),
-      units: num(stock.stock_units),
-      lowCount: num(stock.low_stock_count),
-      products: num(stock.products_count)
-    },
-    lowStock,
-    cashiers,
-    counts: { customers: num(counts.customers), suppliers: num(counts.suppliers), purchasesTotal: num(counts.purchases_total) },
-    recent
+  const key = `overview:${db.currentTenant()}:${days}`;
+  const payload = await cached(key, 20000, async () => {
+    const { rows } = await db.pool.query(
+      `WITH s AS (
+         SELECT * FROM sales WHERE status = 'completed'
+       ), t AS (
+         SELECT
+           coalesce(sum(total) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0)::float8 AS today,
+           count(*) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo')::int AS today_count,
+           coalesce(sum(total) FILTER (WHERE created_at >= now() - interval '7 days'), 0)::float8 AS week,
+           coalesce(sum(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0)::float8 AS period,
+           count(*) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval)::int AS period_count,
+           coalesce(avg(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0)::float8 AS avg_ticket
+         FROM s
+       ), series AS (
+         SELECT coalesce(json_agg(row_to_json(x) ORDER BY x.day), '[]'::json) AS data FROM (
+           SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS day,
+                  round(sum(total)::numeric, 2)::float8 AS total, count(*)::int AS count
+           FROM s WHERE created_at >= now() - ($1 || ' days')::interval
+           GROUP BY 1
+         ) x
+       ), top AS (
+         SELECT coalesce(json_agg(row_to_json(y) ORDER BY y.total DESC), '[]'::json) AS data FROM (
+           SELECT si.name, sum(si.qty)::float8 AS qty, round(sum(si.total)::numeric, 2)::float8 AS total
+           FROM sale_items si JOIN s ON s.id = si.sale_id
+           WHERE s.created_at >= now() - ($1 || ' days')::interval
+           GROUP BY si.name ORDER BY total DESC LIMIT 8
+         ) y
+       ), pays AS (
+         SELECT coalesce(json_agg(row_to_json(z) ORDER BY z.total DESC), '[]'::json) AS data FROM (
+           SELECT payment_method, round(sum(total)::numeric, 2)::float8 AS total, count(*)::int AS count
+           FROM s WHERE created_at >= now() - ($1 || ' days')::interval GROUP BY payment_method
+         ) z
+       ), prof AS (
+         SELECT round(coalesce(sum((si.price - si.cost) * si.qty), 0)::numeric, 2)::float8 AS gross,
+                round(coalesce(sum(si.cost * si.qty), 0)::numeric, 2)::float8 AS cogs
+         FROM sale_items si JOIN s ON s.id = si.sale_id
+         WHERE s.created_at >= now() - ($1 || ' days')::interval
+       ), st AS (
+         SELECT coalesce(sum(qty * cost), 0)::float8 AS stock_value,
+                coalesce(sum(qty), 0)::float8 AS stock_units,
+                count(*) FILTER (WHERE qty <= reorder)::int AS low_count,
+                count(*)::int AS products_count
+         FROM products WHERE active = true
+       ), low AS (
+         SELECT coalesce(json_agg(row_to_json(l)), '[]'::json) AS data FROM (
+           SELECT id, name, name_en, qty::float8, reorder::float8, unit FROM products
+           WHERE active = true AND qty <= reorder ORDER BY qty ASC LIMIT 10
+         ) l
+       ), cash AS (
+         SELECT coalesce(json_agg(row_to_json(c) ORDER BY c.total DESC), '[]'::json) AS data FROM (
+           SELECT coalesce(u.name, '—') AS name, round(sum(s.total)::numeric, 2)::float8 AS total, count(*)::int AS count
+           FROM s LEFT JOIN users u ON u.id = s.user_id
+           WHERE s.created_at >= now() - ($1 || ' days')::interval GROUP BY 1
+         ) c
+       ), cnt AS (
+         SELECT (SELECT count(*)::int FROM customers) AS customers,
+                (SELECT count(*)::int FROM suppliers) AS suppliers,
+                (SELECT round(coalesce(sum(total),0)::numeric,2)::float8 FROM purchases WHERE created_at >= now() - ($1 || ' days')::interval) AS purchases_total
+       ), recent AS (
+         SELECT coalesce(json_agg(row_to_json(r) ORDER BY r.id DESC), '[]'::json) AS data FROM (
+           SELECT s.id, s.number, s.total::float8, s.payment_method, s.created_at, c.name AS customer_name
+           FROM s LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.id DESC LIMIT 6
+         ) r
+       )
+       SELECT row_to_json(t) AS totals, series.data AS series, top.data AS top, pays.data AS payments,
+              row_to_json(prof) AS profit, row_to_json(st) AS stock, low.data AS low_stock,
+              cash.data AS cashiers, row_to_json(cnt) AS counts, recent.data AS recent
+       FROM t, series, top, pays, prof, st, low, cash, cnt, recent`,
+      [days]
+    );
+    const r = rows[0];
+    return {
+      days,
+      totals: {
+        today: num(r.totals.today), todayCount: num(r.totals.today_count), week: num(r.totals.week),
+        period: num(r.totals.period), periodCount: num(r.totals.period_count), avgTicket: num(r.totals.avg_ticket)
+      },
+      series: r.series,
+      topProducts: r.top,
+      payments: r.payments,
+      profit: { gross: num(r.profit.gross), cogs: num(r.profit.cogs) },
+      stock: { value: num(r.stock.stock_value), units: num(r.stock.stock_units), lowCount: num(r.stock.low_count), products: num(r.stock.products_count) },
+      lowStock: r.low_stock,
+      cashiers: r.cashiers,
+      counts: { customers: num(r.counts.customers), suppliers: num(r.counts.suppliers), purchasesTotal: num(r.counts.purchases_total) },
+      recent: r.recent
+    };
   });
+  res.json(payload);
 }));
 
 /* ---------------- users ---------------- */
