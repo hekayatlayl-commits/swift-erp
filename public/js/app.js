@@ -142,7 +142,19 @@
 
   function prefetch(path) {
     if (!path || memo.has(path)) return;
-    memo.set(path, { at: Date.now(), data: api(path).catch((err) => { memo.delete(path); throw err; }) });
+    const p = (async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      try {
+        const res = await fetch(path, { credentials: 'same-origin', signal: ctrl.signal });
+        if (!res.ok) throw new Error('prefetch_failed');
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+    memo.set(path, { at: Date.now(), data: p });
+    p.catch(() => memo.delete(path));
   }
 
   function errMsg(err) {
