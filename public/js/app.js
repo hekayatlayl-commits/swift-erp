@@ -2409,7 +2409,7 @@
 
   async function boot() {
     applyTheme();
-    prefetch('/api/reports/overview');
+    prefetch('/api/reports/overview?days=30');
     try {
       const cfg = await api('/api/public/config');
       S.cfg = cfg;

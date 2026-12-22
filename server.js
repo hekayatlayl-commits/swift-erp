@@ -138,7 +138,8 @@ app.get('/api/auth/me', wrap(async (req, res) => {
 /* ---------------- settings ---------------- */
 
 app.get('/api/public/config', wrap(async (req, res) => {
-  const s = await db.getSettings();
+  const tenant = db.currentTenant();
+  const s = await cached(`settings:${tenant}`, 10000, () => db.getSettings());
   const user = await currentUser(req).catch(() => null);
   res.json({
     brand: s.brand_name,
