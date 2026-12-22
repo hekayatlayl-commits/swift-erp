@@ -70,7 +70,11 @@
   const t = (k) => (L[state.lang] && L[state.lang][k]) || k;
   const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // one numeric convention everywhere: Latin digits, comma thousands, dot decimals
-  const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (n) => {
+    const v = Number(n || 0);
+    const txt = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return v < 0 ? '\u200e-' + txt + '\u200e' : txt;
+  };
   const cur = () => (state.cfg && state.cfg.currencySymbol) || 'EGP';
   const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
   const fmtDay = (d) => new Date(d).toLocaleDateString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: '2-digit', month: '2-digit' });
