@@ -31,7 +31,7 @@
       noPermission: 'مش عندك صلاحية لهذا الجزء', low: 'قرب يخلص', ok: 'متاح', out: 'خلص',
       invoiceNo: 'رقم الفاتورة', customerName: 'اسم العميل', creditNeedsCustomer: 'البيع الآجل يحتاج عميل',
       insufficient: 'الكمية غير متاحة في المخزون', added: 'تم', updated: 'تم التحديث', deleted: 'تم الحذف',
-      confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة'
+      confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة', branches: 'الفروع', expenses: 'المصروفات', financials: 'القوائم المالية', transfer: 'نقل مخزون', transfers: 'حركات النقل', fromBranch: 'من فرع', toBranch: 'إلى فرع', cash: 'نقدي', cashDrawer: 'الخزنة', expectedDrawer: 'المتوقع في الدرج', cashIn: 'دخل نقدي', cashOut: 'مصروف نقدي', revenue: 'الإيراد الصافي', taxCollected: 'ضريبة محصّلة', discounts: 'خصومات', cogs: 'تكلفة المبيعات', netProfit: 'صافي الربح', expensesTotal: 'إجمالي المصروفات', margin: 'هامش الربح', amount: 'المبلغ', description: 'البيان', addExpense: 'إضافة مصروف', periodFrom: 'من', periodTo: 'إلى', branch: 'الفرع', apply: 'تطبيق', defaultBranch: 'الفرع الافتراضي'
     },
     en: {
       app: 'App', dashboard: 'Dashboard', pos: 'Point of sale', products: 'Products', inventory: 'Inventory',
@@ -61,7 +61,7 @@
       noPermission: 'You do not have access to this part', low: 'Low', ok: 'In stock', out: 'Out',
       invoiceNo: 'Invoice #', customerName: 'Customer name', creditNeedsCustomer: 'Credit sales need a customer',
       insufficient: 'Not enough stock for this quantity', added: 'Added', updated: 'Updated', deleted: 'Deleted',
-      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart'
+      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart', branches: 'Branches', expenses: 'Expenses', financials: 'Financials', transfer: 'Stock transfer', transfers: 'Transfers', fromBranch: 'From branch', toBranch: 'To branch', cash: 'Cash', cashDrawer: 'Cash drawer', expectedDrawer: 'Expected in drawer', cashIn: 'Cash in', cashOut: 'Cash out', revenue: 'Net revenue', taxCollected: 'Tax collected', discounts: 'Discounts', cogs: 'Cost of goods', netProfit: 'Net profit', expensesTotal: 'Total expenses', margin: 'Margin', amount: 'Amount', description: 'Description', addExpense: 'Add expense', periodFrom: 'From', periodTo: 'To', branch: 'Branch', apply: 'Apply', defaultBranch: 'Default branch'
     }
   };
 
@@ -177,6 +177,9 @@
     { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read' },
     { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read' },
     { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read' },
+    { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read' },
+    { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read' },
+    { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read' },
     { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read' },
     { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read' },
     { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read' },
@@ -843,6 +846,168 @@
     return { title: t('suppliers'), html, bind };
   }
 
+
+  /* ---------- branches & transfers ---------- */
+  async function viewBranches() {
+    const [br, tr, prods] = await Promise.all([api('/api/branches'), api('/api/transfers'), api('/api/products')]);
+    const cards = br.branches.map((b) => `
+      <div class="stat">
+        <div class="lbl"><i class="ti ti-building-warehouse"></i>${esc(S.lang === 'en' && b.name_en ? b.name_en : b.name)}${b.is_default ? ` · <span class="tag orange">${t('defaultBranch')}</span>` : ''}</div>
+        <div class="val">${Math.round(b.units)} <small>${t('stock')}</small></div>
+        <div class="muted">${money(b.value)} ${esc(cur())}</div>
+      </div>`).join('');
+    const rows = tr.transfers.map((x) => `<tr>
+      <td class="num">${esc(x.number)}</td>
+      <td>${esc(x.from_name || '—')}</td><td>${esc(x.to_name || '—')}</td>
+      <td class="num">${x.items_count}</td><td class="muted">${fmtDate(x.created_at)}</td>
+      <td class="row end">${can('inventory.write') ? `<button class="btn sm danger" data-del="${x.id}"><i class="ti ti-trash"></i></button>` : ''}</td>
+    </tr>`).join('');
+    const html = `
+      <div class="grid g4">${cards}</div>
+      <div class="row">
+        <div class="spacer"></div>
+        ${can('inventory.write') ? `<button class="btn primary" id="newTransfer"><i class="ti ti-arrows-exchange"></i>${t('transfer')}</button>` : ''}
+      </div>
+      <div class="card"><h3><i class="ti ti-arrows-exchange"></i>${t('transfers')}</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>#</th><th>${t('fromBranch')}</th><th>${t('toBranch')}</th><th>${t('items')}</th><th>${t('date')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody></table></div>
+      </div>`;
+    const bind = () => {
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/transfers/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+      const btn = document.getElementById('newTransfer');
+      if (!btn) return;
+      btn.onclick = () => {
+        const lines = [{ id: Date.now() }];
+        const lineHtml = () => lines.map((l) => `
+          <div class="row" data-line="${l.id}" style="margin-bottom:8px">
+            <select data-p style="flex:2">${prods.products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+            <input data-q type="number" min="1" step="1" value="1" style="width:90px" title="${t('qty')}">
+            <button type="button" class="btn sm danger" data-rm><i class="ti ti-trash"></i></button>
+          </div>`).join('');
+        openModal(`<h2>${t('transfer')}</h2>
+          <form id="trForm">
+            <div class="row" style="gap:10px">
+              <div class="field" style="flex:1"><label>${t('fromBranch')}</label><select name="from_branch">${br.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+              <div class="field" style="flex:1"><label>${t('toBranch')}</label><select name="to_branch">${br.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+            </div>
+            <div id="lines">${lineHtml()}</div>
+            <button type="button" class="btn ghost sm" id="addLine"><i class="ti ti-plus"></i>${t('addItem')}</button>
+            <div class="field" style="margin-top:12px"><label>${t('note')}</label><input name="note"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form>`);
+        const rerender = () => { document.getElementById('lines').innerHTML = lineHtml(); bindLines(); };
+        const bindLines = () => {
+          document.querySelectorAll('#lines [data-rm]').forEach((b) => {
+            b.onclick = () => { const row = b.closest('[data-line]'); const id = Number(row.getAttribute('data-line')); const i = lines.findIndex((x) => x.id === id); lines.splice(i, 1); if (!lines.length) lines.push({ id: Date.now() }); rerender(); };
+          });
+        };
+        bindLines();
+        document.getElementById('addLine').onclick = () => { lines.push({ id: Date.now() }); rerender(); };
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('trForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.target);
+          const items = [];
+          document.querySelectorAll('#lines [data-line]').forEach((row) => {
+            items.push({ product_id: row.querySelector('[data-p]').value, qty: row.querySelector('[data-q]').value });
+          });
+          try {
+            await api('/api/transfers', { method: 'POST', body: { from_branch: fd.get('from_branch'), to_branch: fd.get('to_branch'), note: fd.get('note'), items } });
+            closeModal(); toast(t('added')); render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+    };
+    return { title: t('branches'), html, bind };
+  }
+
+  /* ---------- expenses + cash drawer ---------- */
+  async function viewExpenses() {
+    const today = new Date().toISOString().slice(0, 10);
+    const [cash, exp] = await Promise.all([api('/api/reports/cash'), api('/api/expenses')]);
+    const rows = exp.expenses.map((x) => `<tr>
+      <td class="muted">${esc(x.spent_on)}</td><td>${esc(x.category || '—')}</td><td>${esc(x.description || '')}</td>
+      <td class="num">${money(x.amount)}</td><td><span class="tag">${esc(x.method === 'card' ? t('card') : t('cash'))}</span></td>
+      <td class="row end"><button class="btn sm danger" data-del="${x.id}"><i class="ti ti-trash"></i></button></td></tr>`).join('');
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('cashIn') + ' (' + t('today') + ')', money(cash.cashIn), cur())}
+        ${statCard(t('cardIn') + ' (' + t('today') + ')', money(cash.cardIn), cur())}
+        ${statCard(t('cashOut') + ' (' + t('today') + ')', money(cash.cashOut), cur(), cash.cashOut ? 'warn' : '')}
+        ${statCard(t('expectedDrawer'), money(cash.expectedDrawer), cur(), 'ok')}
+      </div>
+      <div class="row"><div class="spacer"></div><button class="btn primary" id="addExp"><i class="ti ti-plus"></i>${t('addExpense')}</button></div>
+      <div class="card"><h3><i class="ti ti-cash-banknote"></i>${t('expenses')}</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>${t('date')}</th><th>${t('category')}</th><th>${t('description')}</th><th>${t('amount')}</th><th>${t('payment')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      document.getElementById('addExp').onclick = () => {
+        openModal(`<h2>${t('addExpense')}</h2>
+          <form id="expForm">
+            <div class="field"><label>${t('date')}</label><input name="spent_on" type="date" value="${today}"></div>
+            <div class="field"><label>${t('category')}</label><input name="category" placeholder="إيجار / كهرباء / مرتبات"></div>
+            <div class="field"><label>${t('description')}</label><input name="description"></div>
+            <div class="field"><label>${t('amount')}</label><input name="amount" type="number" min="0" step="0.01" required></div>
+            <div class="field"><label>${t('payment')}</label><select name="method"><option value="cash">${t('cash')}</option><option value="card">${t('card')}</option></select></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form>`);
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('expForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/expenses', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/expenses/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('expenses'), html, bind };
+  }
+
+  /* ---------- financials ---------- */
+  async function viewFinancials() {
+    const d = await api('/api/reports/financials');
+    const margin = d.revenue ? Math.round((d.netProfit / d.revenue) * 100) : 0;
+    const expRows = d.expenses.map((x) => `<tr><td>${esc(x.category)}</td><td class="num">${money(x.total)}</td></tr>`).join('');
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('revenue'), money(d.revenue), cur())}
+        ${statCard(t('grossProfit'), money(d.grossProfit), cur(), 'ok')}
+        ${statCard(t('expensesTotal'), money(d.expensesTotal), cur(), d.expensesTotal ? 'warn' : '')}
+        ${statCard(t('netProfit'), money(d.netProfit), cur(), d.netProfit >= 0 ? 'ok' : 'warn')}
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-receipt"></i>${t('financials')}</h3>
+          <table><tbody>
+            <tr><td>${t('revenue')}</td><td class="num">${money(d.revenue)}</td></tr>
+            <tr><td>${t('discounts')}</td><td class="num">${money(d.discounts)}</td></tr>
+            <tr><td>${t('taxCollected')}</td><td class="num">${money(d.taxCollected)}</td></tr>
+            <tr><td>${t('cogs')}</td><td class="num">-${money(d.cogs)}</td></tr>
+            <tr><td><b>${t('grossProfit')}</b></td><td class="num"><b>${money(d.grossProfit)}</b></td></tr>
+            <tr><td>${t('expensesTotal')}</td><td class="num">-${money(d.expensesTotal)}</td></tr>
+            <tr><td><b>${t('netProfit')}</b></td><td class="num"><b>${money(d.netProfit)}</b></td></tr>
+            <tr><td>${t('margin')}</td><td class="num">${margin}%</td></tr>
+            <tr><td>${t('salesCount')}</td><td class="num">${d.invoices}</td></tr>
+          </tbody></table>
+        </div>
+        <div class="card"><h3><i class="ti ti-cash-banknote"></i>${t('expenses')}</h3>
+          ${d.expenses.length ? `<table><tbody>${expRows}</tbody></table>` : `<div class="empty">${t('noData')}</div>`}
+        </div>
+      </div>`;
+    return { title: t('financials'), html };
+  }
+
   /* ---------- reports ---------- */
   async function viewReports() {
     const d = await api('/api/reports/overview?days=30');
@@ -976,6 +1141,9 @@
     { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProducts },
     { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },
     { path: '/app/purchases', key: 'purchases', cap: 'purchases.read', fn: viewPurchases },
+    { path: '/app/branches', key: 'branches', cap: 'inventory.read', fn: viewBranches },
+    { path: '/app/expenses', key: 'expenses', cap: 'reports.read', fn: viewExpenses },
+    { path: '/app/financials', key: 'financials', cap: 'reports.read', fn: viewFinancials },
     { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomers },
     { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliers },
     { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },

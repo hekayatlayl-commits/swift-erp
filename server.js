@@ -361,10 +361,11 @@ app.post('/api/purchases', requireCap('purchases.write'), wrap(async (req, res) 
     const tax = round2(subtotal * taxRate / 100);
     const total = round2(subtotal + tax);
     const paid = num(req.body.paid, 0);
+    const purchaseBranch = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
     const purchase = await client.query(
-      `INSERT INTO purchases (number, supplier_id, status, subtotal, tax, total, paid, note, user_id)
-       VALUES ($1,$2,'received',$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [number, req.body.supplier_id ? num(req.body.supplier_id) : null, subtotal, tax, total, paid, req.body.note || null, req.user.id]
+      `INSERT INTO purchases (number, supplier_id, status, subtotal, tax, total, paid, note, user_id, branch_id)
+       VALUES ($1,$2,'received',$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [number, req.body.supplier_id ? num(req.body.supplier_id) : null, subtotal, tax, total, paid, req.body.note || null, req.user.id, purchaseBranch]
     );
     for (const it of prepared) {
       await client.query(
@@ -372,6 +373,13 @@ app.post('/api/purchases', requireCap('purchases.write'), wrap(async (req, res) 
         [purchase.rows[0].id, it.product_id, it.name, it.qty, it.cost, it.total]
       );
       await client.query('UPDATE products SET qty = qty + $1, cost = $2 WHERE id = $3', [it.qty, it.cost, it.product_id]);
+      if (purchaseBranch) {
+        await client.query(
+          `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+           ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty + $3`,
+          [purchaseBranch, it.product_id, it.qty]
+        );
+      }
       await client.query(
         `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'purchase',$3,'شراء',$4)`,
         [it.product_id, it.qty, number, req.user.id]
@@ -451,10 +459,11 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     const change = method === 'cash' ? Math.max(0, round2(paid - total)) : 0;
     const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
     const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    const branchId = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
     const sale = await client.query(
-      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11) RETURNING *`,
-      [number, customerId, req.user.id, subtotal, discount, tax, total, paid, change, method, req.body.note || null]
+      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11,$12) RETURNING *`,
+      [number, customerId, req.user.id, subtotal, discount, tax, total, paid, change, method, req.body.note || null, branchId]
     );
     for (const it of prepared) {
       await client.query(
@@ -462,6 +471,13 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
         [sale.rows[0].id, it.product_id, it.name, it.qty, it.price, it.cost, it.total]
       );
       await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
+      if (branchId) {
+        await client.query(
+          `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+           ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty - $3`,
+          [branchId, it.product_id, it.qty]
+        );
+      }
       await client.query(
         `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'sale',$3,'بيع',$4)`,
         [it.product_id, -it.qty, number, req.user.id]
@@ -493,6 +509,13 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
     for (const it of items.rows) {
       if (!it.product_id) continue;
       await client.query('UPDATE products SET qty = qty + $1 WHERE id = $2', [it.qty, it.product_id]);
+      if (sale.branch_id) {
+        await client.query(
+          `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+           ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty + $3`,
+          [sale.branch_id, it.product_id, it.qty]
+        );
+      }
       await client.query(
         `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'return',$3,'إلغاء فاتورة',$4)`,
         [it.product_id, it.qty, sale.number, req.user.id]
@@ -669,6 +692,264 @@ app.delete('/api/users/:id', requireCap('users.manage'), wrap(async (req, res) =
   if (num(req.params.id) === req.user.id) return res.status(400).json({ error: 'cannot_delete_self' });
   await db.pool.query('UPDATE users SET active = false WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
+}));
+
+
+/* ---------------- branches & transfers ---------------- */
+
+async function defaultBranchId() {
+  const { rows } = await db.pool.query('SELECT id FROM branches WHERE is_default = true ORDER BY id LIMIT 1');
+  if (rows[0]) return rows[0].id;
+  const alt = await db.pool.query('SELECT id FROM branches ORDER BY id LIMIT 1');
+  return alt.rows[0] ? alt.rows[0].id : null;
+}
+
+app.get('/api/branches', requireAuth, wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT b.*, coalesce(sum(bs.qty), 0)::float8 AS units,
+            coalesce(sum(bs.qty * p.cost), 0)::float8 AS value
+     FROM branches b
+     LEFT JOIN branch_stock bs ON bs.branch_id = b.id
+     LEFT JOIN products p ON p.id = bs.product_id
+     GROUP BY b.id ORDER BY b.is_default DESC, b.id`
+  );
+  res.json({ branches: rows });
+}));
+
+app.post('/api/branches', requireCap('settings.manage'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query(
+    'INSERT INTO branches (name, name_en, address) VALUES ($1,$2,$3) RETURNING *',
+    [name, req.body.name_en || null, req.body.address || null]
+  );
+  res.json({ branch: rows[0] });
+}));
+
+app.put('/api/branches/:id', requireCap('settings.manage'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    'UPDATE branches SET name=$1, name_en=$2, address=$3, active=$4 WHERE id=$5 RETURNING *',
+    [String(req.body.name || '').trim(), req.body.name_en || null, req.body.address || null, req.body.active !== false, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ branch: rows[0] });
+}));
+
+app.delete('/api/branches/:id', requireCap('settings.manage'), wrap(async (req, res) => {
+  const id = num(req.params.id);
+  const def = await defaultBranchId();
+  if (id === def) return res.status(400).json({ error: 'cannot_delete_default_branch' });
+  await db.pool.query('UPDATE branches SET active = false WHERE id = $1', [id]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/branches/:id/stock', requireCap('inventory.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT p.id AS product_id, p.name, p.name_en, p.sku, p.unit, coalesce(bs.qty, 0)::float8 AS qty
+     FROM products p LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $1
+     WHERE p.active = true ORDER BY p.name LIMIT 300`,
+    [req.params.id]
+  );
+  res.json({ stock: rows });
+}));
+
+app.get('/api/transfers', requireCap('inventory.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT t.*, bf.name AS from_name, bt.name AS to_name, u.name AS user_name,
+       (SELECT count(*)::int FROM stock_transfer_items i WHERE i.transfer_id = t.id) AS items_count
+     FROM stock_transfers t
+     LEFT JOIN branches bf ON bf.id = t.from_branch LEFT JOIN branches bt ON bt.id = t.to_branch
+     LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 100`
+  );
+  res.json({ transfers: rows });
+}));
+
+app.post('/api/transfers', requireCap('inventory.write'), wrap(async (req, res) => {
+  const from = num(req.body.from_branch);
+  const to = num(req.body.to_branch);
+  const items = Array.isArray(req.body.items) ? req.body.items.filter((i) => num(i.qty) > 0) : [];
+  if (!from || !to) return res.status(400).json({ error: 'branches_required' });
+  if (from === to) return res.status(400).json({ error: 'same_branch' });
+  if (!items.length) return res.status(400).json({ error: 'items_required' });
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const seq = await client.query(`SELECT nextval('transfer_no_seq') AS n`);
+    const number = `TR-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    const transfer = await client.query(
+      'INSERT INTO stock_transfers (number, from_branch, to_branch, note, user_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [number, from, to, req.body.note || null, req.user.id]
+    );
+    for (const it of items) {
+      const pid = num(it.product_id);
+      const qty = num(it.qty);
+      const src = await client.query('SELECT coalesce(qty,0)::float8 AS qty FROM branch_stock WHERE branch_id = $1 AND product_id = $2 FOR UPDATE', [from, pid]);
+      const available = src.rows[0] ? num(src.rows[0].qty) : 0;
+      if (available < qty) {
+        const pr = await client.query('SELECT name FROM products WHERE id = $1', [pid]);
+        throw Object.assign(new Error('insufficient_stock'), { status: 400, detail: pr.rows[0] ? pr.rows[0].name : '' });
+      }
+      await client.query('UPDATE branch_stock SET qty = qty - $1 WHERE branch_id = $2 AND product_id = $3', [qty, from, pid]);
+      await client.query(
+        `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+         ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty + EXCLUDED.qty`,
+        [to, pid, qty]
+      );
+      await client.query('INSERT INTO stock_transfer_items (transfer_id, product_id, name, qty) SELECT $1, id, name, $3 FROM products WHERE id = $2', [transfer.rows[0].id, pid, qty]);
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'transfer',$3,'نقل بين الفروع',$4)`,
+        [pid, 0, number, req.user.id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ transfer: transfer.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.delete('/api/transfers/:id', requireCap('inventory.write'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM stock_transfers WHERE id = $1', [req.params.id]);
+    const t = rows[0];
+    if (!t) throw Object.assign(new Error('not_found'), { status: 404 });
+    const items = await client.query('SELECT * FROM stock_transfer_items WHERE transfer_id = $1', [t.id]);
+    for (const it of items.rows) {
+      if (!it.product_id) continue;
+      await client.query('UPDATE branch_stock SET qty = qty - $1 WHERE branch_id = $2 AND product_id = $3', [it.qty, t.to_branch, it.product_id]);
+      await client.query(
+        `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+         ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty + EXCLUDED.qty`,
+        [t.from_branch, it.product_id, it.qty]
+      );
+    }
+    await client.query('DELETE FROM stock_transfers WHERE id = $1', [t.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+/* ---------------- expenses ---------------- */
+
+app.get('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
+  const params = [];
+  const where = [];
+  if (req.query.from) { params.push(req.query.from); where.push(`e.spent_on >= $${params.length}`); }
+  if (req.query.to) { params.push(req.query.to); where.push(`e.spent_on <= $${params.length}`); }
+  const { rows } = await db.pool.query(
+    `SELECT e.*, u.name AS user_name, b.name AS branch_name FROM expenses e
+     LEFT JOIN users u ON u.id = e.user_id LEFT JOIN branches b ON b.id = e.branch_id
+     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     ORDER BY e.spent_on DESC, e.id DESC LIMIT 200`,
+    params
+  );
+  res.json({ expenses: rows });
+}));
+
+app.post('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
+  const amount = num(req.body.amount);
+  if (!amount) return res.status(400).json({ error: 'amount_required' });
+  const branch = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
+  const { rows } = await db.pool.query(
+    `INSERT INTO expenses (spent_on, category, description, amount, method, user_id, branch_id)
+     VALUES (coalesce($1::date, current_date), $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [req.body.spent_on || null, String(req.body.category || 'عام'), String(req.body.description || ''), amount, req.body.method === 'card' ? 'card' : 'cash', req.user.id, branch]
+  );
+  res.json({ expense: rows[0] });
+}));
+
+app.put('/api/expenses/:id', requireCap('reports.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `UPDATE expenses SET spent_on = coalesce($1::date, spent_on), category = $2, description = $3, amount = $4, method = $5
+     WHERE id = $6 RETURNING *`,
+    [req.body.spent_on || null, String(req.body.category || 'عام'), String(req.body.description || ''), num(req.body.amount), req.body.method === 'card' ? 'card' : 'cash', req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ expense: rows[0] });
+}));
+
+app.delete('/api/expenses/:id', requireCap('reports.read'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM expenses WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/* ---------------- financials & cash ---------------- */
+
+app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
+  const bounds = `($1::date IS NULL OR s.created_at::date >= $1::date) AND ($2::date IS NULL OR s.created_at::date <= $2::date)`;
+  const [rev] = (await db.pool.query(
+    `SELECT coalesce(sum(s.total - s.tax), 0)::float8 AS net_revenue,
+            coalesce(sum(s.tax), 0)::float8 AS tax_collected,
+            coalesce(sum(s.discount), 0)::float8 AS discounts,
+            count(*)::int AS invoices
+     FROM sales s WHERE s.status = 'completed' AND ${bounds}`,
+    [from, to]
+  )).rows;
+  const [cogs] = (await db.pool.query(
+    `SELECT coalesce(sum(si.cost * si.qty), 0)::float8 AS cogs
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE s.status = 'completed' AND ${bounds}`,
+    [from, to]
+  )).rows;
+  const expenseRows = (await db.pool.query(
+    `SELECT category, coalesce(sum(amount), 0)::float8 AS total FROM expenses
+     WHERE ($1::date IS NULL OR spent_on >= $1::date) AND ($2::date IS NULL OR spent_on <= $2::date)
+     GROUP BY category ORDER BY total DESC`,
+    [from, to]
+  )).rows;
+  const expensesTotal = expenseRows.reduce((s, r) => s + num(r.total), 0);
+  const netRevenue = num(rev.net_revenue);
+  const cogsTotal = num(cogs.cogs);
+  res.json({
+    from, to,
+    revenue: netRevenue,
+    taxCollected: num(rev.tax_collected),
+    discounts: num(rev.discounts),
+    invoices: num(rev.invoices),
+    cogs: cogsTotal,
+    grossProfit: round2(netRevenue - cogsTotal),
+    expenses: expenseRows,
+    expensesTotal: round2(expensesTotal),
+    netProfit: round2(netRevenue - cogsTotal - expensesTotal)
+  });
+}));
+
+app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) => {
+  const day = req.query.date || null;
+  const [sales] = (await db.pool.query(
+    `SELECT coalesce(sum(total) FILTER (WHERE payment_method = 'cash'), 0)::float8 AS cash_in,
+            coalesce(sum(total) FILTER (WHERE payment_method = 'card'), 0)::float8 AS card_in,
+            count(*)::int AS invoices
+     FROM sales WHERE status = 'completed' AND created_at::date = coalesce($1::date, current_date)`,
+    [day]
+  )).rows;
+  const [exp] = (await db.pool.query(
+    `SELECT coalesce(sum(amount) FILTER (WHERE method = 'cash'), 0)::float8 AS cash_out,
+            coalesce(sum(amount), 0)::float8 AS total_out
+     FROM expenses WHERE spent_on = coalesce($1::date, current_date)`,
+    [day]
+  )).rows;
+  res.json({
+    date: day,
+    cashIn: num(sales.cash_in),
+    cardIn: num(sales.card_in),
+    cashOut: num(exp.cash_out),
+    expensesTotal: num(exp.total_out),
+    invoices: num(sales.invoices),
+    expectedDrawer: round2(num(sales.cash_in) - num(exp.cash_out))
+  });
 }));
 
 /* ---------------- public leads ---------------- */
