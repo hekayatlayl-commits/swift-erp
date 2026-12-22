@@ -69,13 +69,11 @@
 
   const t = (k) => (L[state.lang] && L[state.lang][k]) || k;
   const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const money = (n) => {
-    const v = Number(n || 0);
-    return v.toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
+  // one numeric convention everywhere: Latin digits, comma thousands, dot decimals
+  const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cur = () => (state.cfg && state.cfg.currencySymbol) || 'EGP';
-  const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-  const fmtDay = (d) => new Date(d).toLocaleDateString(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: '2-digit' });
+  const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  const fmtDay = (d) => new Date(d).toLocaleDateString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: '2-digit', month: '2-digit' });
 
   const root = document.documentElement;
   const appEl = document.getElementById('app');
@@ -2939,7 +2937,7 @@
         const big = totalsEl.querySelector('.big');
         out.textContent = big ? big.innerText.replace(/[^\d.,٫]/g, '').trim() : '';
         const n = document.getElementById('cartCountBar');
-        if (n) n.textContent = String((document.getElementById('cartLines') || { children: [] }).children.length);
+        if (n) n.textContent = String(document.querySelectorAll('#cartLines .cart-line').length);
       };
       if (totalsEl) new MutationObserver(sync).observe(totalsEl, { childList: true, subtree: true, characterData: true });
       sync();
