@@ -2935,7 +2935,8 @@
       const sync = () => {
         if (!totalsEl || !out) return;
         const big = totalsEl.querySelector('.big');
-        out.textContent = big ? big.innerText.replace(/[^\d.,٫]/g, '').trim() : '';
+        const m = big ? String(big.innerText).match(/[\d,]+\.\d{2}/) : null;
+        out.textContent = m ? m[0] : '';
         const n = document.getElementById('cartCountBar');
         if (n) n.textContent = String(document.querySelectorAll('#cartLines .cart-line').length);
       };
