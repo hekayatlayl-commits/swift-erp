@@ -2372,12 +2372,312 @@
     return { title: t('import'), html, bind };
   }
 
+
+  /* ================= v5 cashier: split payments, hotkeys, live drawer, approvals ================= */
+
+  async function viewPOSV5() {
+    const [prods, custs, cash] = await Promise.all([api('/api/products'), api('/api/customers'), api('/api/reports/cash')]);
+    const cats = [];
+    prods.products.forEach((p) => { if (p.category_name && !cats.includes(p.category_name)) cats.push(p.category_name); });
+    const cart = [];
+    let activeCat = '';
+    const taxRate = Number(S.cfg ? S.cfg.taxRate : 0);
+    const threshold = Number(S.cfg ? S.cfg.approvalThreshold : 5000) || 5000;
+    const html = `
+      <div class="drawerbar">
+        <span class="drawer-chip"><i class="ti ti-cash"></i> النقدية في الدرج الآن: <b id="drawerNow">${money(cash.expectedDrawer)}</b> ${esc(cur())}</span>
+        <div class="spacer"></div>
+        <button class="btn sm ghost" id="drawerExpense"><i class="ti ti-cash-banknote"></i> مصروف من الدرج</button>
+        <button class="btn sm ghost" id="heldBtn"><i class="ti ti-bookmark"></i> ${t('heldCarts')} (<span id="heldCount">0</span>)</button>
+      </div>
+      <div class="posv2">
+        <div class="card pos-main">
+          <div class="row" style="margin-bottom:10px;gap:8px">
+            <div class="search"><i class="ti ti-search"></i><input id="posSearch" placeholder="امسح أو اكتب صنف للبيع (F2)"></div>
+            <input id="posBarcode" placeholder="${t('barcode')} (F3)" style="max-width:200px">
+          </div>
+          <div class="chips" id="posCats">
+            <button class="chip active" data-cat="">${t('all')}</button>
+            ${cats.map((c) => `<button class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+          </div>
+          <div class="pos-grid" id="posGrid">
+            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}">
+              <span class="pimg">${productImage(p)}</span>
+              <strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong>
+              <span class="pp">${money(p.price)}</span>
+              <span class="pq">${esc(p.qty)} ${esc(p.unit || '')}</span>
+            </button>`).join('') || `<div class="empty">${t('noData')}</div>`}
+          </div>
+        </div>
+        <div class="card cartv2">
+          <h3 style="margin:0 0 8px"><i class="ti ti-shopping-cart"></i>${t('cart')}</h3>
+          <div id="cartLines" class="cartlines"></div>
+          <div class="field" style="margin-top:8px"><label>${t('customer')}</label>
+            <select id="posCustomer"><option value="">${t('walkIn')}</option>
+              ${custs.customers.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row" style="gap:8px">
+            <div class="field" style="flex:1;margin:0"><label>${t('discount')}</label><input id="posDiscount" type="number" min="0" step="0.01" value="0"></div>
+            <div class="field" style="flex:1;margin:0"><label>${t('shipping')}</label><input id="posShipping" type="number" min="0" step="0.01" value="0"></div>
+          </div>
+          <div class="totals" id="posTotals"></div>
+          <div class="pay-split">
+            <div class="field"><label>نقدي (F4)</label><input id="payCash" type="number" min="0" step="0.01" placeholder="0"></div>
+            <div class="field"><label>بطاقة</label><input id="payCard" type="number" min="0" step="0.01" placeholder="0"></div>
+            <div class="field"><label>آجل</label><input id="payCredit" type="number" min="0" step="0.01" placeholder="0"></div>
+          </div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <button class="btn ghost sm" id="holdBtn" style="flex:1">تعليق (F8)</button>
+            <button class="btn primary" id="checkout" style="flex:1.6">اتمام البيع (F9)</button>
+          </div>
+        </div>
+      </div>`;
+    const bind = () => {
+      const grid = document.getElementById('posGrid');
+      const linesEl = document.getElementById('cartLines');
+      const totalsEl = document.getElementById('posTotals');
+      const HKEY = 'sw_held_carts';
+      const held = () => { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } };
+      const setHeld = (arr) => { localStorage.setItem(HKEY, JSON.stringify(arr)); paintHeld(); };
+      const paintHeld = () => { const el = document.getElementById('heldCount'); if (el) el.textContent = String(held().length); };
+      const numv = (id) => Number(document.getElementById(id).value) || 0;
+
+      const totals = () => {
+        const sub = cart.reduce((x, l) => x + l.price * l.qty, 0);
+        const disc = Math.min(numv('posDiscount'), sub);
+        const ship = numv('posShipping');
+        const tax = (sub - disc) * taxRate / 100;
+        const total = sub - disc + tax + ship;
+        const cash = numv('payCash'); const card = numv('payCard'); const credit = numv('payCredit');
+        const paid = cash + card + credit;
+        return { sub, disc, ship, tax, total, cash, card, credit, paid, remaining: Math.round((total - paid) * 100) / 100 };
+      };
+      const paint = () => {
+        linesEl.innerHTML = cart.length ? cart.map((l, i) => `
+          <div class="cart-line">
+            <span class="n">${esc(l.name)}</span>
+            <span class="qty"><button data-minus="${i}">−</button><b>${esc(l.qty)}</b><button data-plus="${i}">+</button></span>
+            <span class="m">${money(l.price)} × ${esc(l.qty)} = <b>${money(l.price * l.qty)}</b></span>
+          </div>`).join('') : `<div class="empty">${t('emptyCart')}<br><small>${t('addToCart')}</small></div>`;
+        const tt = totals();
+        totalsEl.innerHTML = `
+          <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
+          ${tt.ship ? `<div class="line"><span>${t('shipping')}</span><span class="num">${money(tt.ship)}</span></div>` : ''}
+          <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>
+          <div class="line"><span>${t('remaining')}</span><span class="num ${tt.remaining > 0 ? 'neg' : ''}">${money(tt.remaining)}</span></div>`;
+        linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { cart[Number(b.getAttribute('data-plus'))].qty += 1; paint(); }; });
+        linesEl.querySelectorAll('[data-minus]').forEach((b) => { b.onclick = () => { const i = Number(b.getAttribute('data-minus')); cart[i].qty -= 1; if (cart[i].qty <= 0) cart.splice(i, 1); paint(); }; });
+        paintHeld();
+      };
+      const addProduct = (p) => {
+        const found = cart.find((l) => l.product_id === p.id);
+        if (found) found.qty += 1;
+        else cart.push({ product_id: p.id, name: S.lang === 'en' && p.name_en ? p.name_en : p.name, price: Number(p.price), qty: 1 });
+        paint();
+      };
+      grid.querySelectorAll('[data-add]').forEach((b) => {
+        b.onclick = () => { const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add'))); if (p) addProduct(p); };
+      });
+      document.querySelectorAll('#posCats .chip').forEach((c) => {
+        c.onclick = () => {
+          activeCat = c.getAttribute('data-cat');
+          document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
+          grid.querySelectorAll('[data-add]').forEach((b) => { b.hidden = activeCat && b.getAttribute('data-cat') !== activeCat; });
+        };
+      });
+      document.getElementById('posSearch').oninput = (ev) => {
+        const q = ev.target.value.toLowerCase();
+        grid.querySelectorAll('[data-add]').forEach((b) => {
+          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
+          const hay = (p.name + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
+          b.hidden = (activeCat && b.getAttribute('data-cat') !== activeCat) || (q && !hay.includes(q));
+        });
+      };
+      const bc = document.getElementById('posBarcode');
+      bc.onkeydown = async (ev) => {
+        if (ev.key !== 'Enter') return;
+        const code = bc.value.trim(); if (!code) return;
+        try { const out = await api('/api/products/barcode/' + encodeURIComponent(code)); addProduct(out.product); bc.value = ''; }
+        catch (err) { toast('الصنف مش موجود', true); }
+      };
+      ['posDiscount', 'posShipping', 'payCash', 'payCard', 'payCredit'].forEach((id) => { document.getElementById(id).oninput = paint; });
+
+      const holdCart = () => {
+        if (!cart.length) { toast(t('emptyCart'), true); return; }
+        const arr = held();
+        arr.push({ at: Date.now(), items: cart.slice(), customer: document.getElementById('posCustomer').value, discount: document.getElementById('posDiscount').value, shipping: document.getElementById('posShipping').value });
+        setHeld(arr);
+        cart.length = 0; paint(); toast(t('saved'));
+      };
+      document.getElementById('holdBtn').onclick = holdCart;
+      document.getElementById('heldBtn').onclick = () => {
+        const arr = held();
+        openModal(`<h2>${t('heldCarts')}</h2>
+          ${arr.length ? arr.map((h, i) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0">
+            <span>${fmtDate(h.at)} · ${h.items.length} ${t('items')} · ${money(h.items.reduce((x, l) => x + l.price * l.qty, 0))}</span>
+            <div class="spacer"></div>
+            <button class="btn sm primary" data-resume="${i}">${t('resume')}</button>
+            <button class="btn sm danger" data-drop="${i}"><i class="ti ti-trash"></i></button></div>`).join('') : `<div class="empty">لسه مفيش فواتير معلّقة</div>`}
+          <div class="row end" style="margin-top:12px"><button class="btn ghost" id="cancelBtn">${t('close')}</button></div>`);
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.querySelectorAll('[data-resume]').forEach((b) => {
+          b.onclick = () => {
+            const arr2 = held(); const h = arr2[Number(b.getAttribute('data-resume'))]; if (!h) return;
+            cart.length = 0; h.items.forEach((it) => cart.push(it));
+            document.getElementById('posCustomer').value = h.customer || '';
+            document.getElementById('posDiscount').value = h.discount || 0;
+            document.getElementById('posShipping').value = h.shipping || 0;
+            arr2.splice(Number(b.getAttribute('data-resume')), 1); setHeld(arr2);
+            closeModal(); paint();
+          };
+        });
+        document.querySelectorAll('[data-drop]').forEach((b) => {
+          b.onclick = () => { const arr2 = held(); arr2.splice(Number(b.getAttribute('data-drop')), 1); setHeld(arr2); closeModal(); };
+        });
+      };
+      document.getElementById('drawerExpense').onclick = () => {
+        openModal(`<h2>مصروف من الدرج</h2>
+          <form id="drForm">
+            <div class="field"><label>${t('category')}</label><input name="category" placeholder="بقالة / مواصلات / صيانة" required></div>
+            <div class="field"><label>${t('description')}</label><input name="description"></div>
+            <div class="field"><label>${t('amount')}</label><input name="amount" type="number" min="0" step="0.01" required></div>
+            <div class="field"><label>مرجع / مرفق</label><input name="ref" placeholder="رقم إيصال أو ملاحظة"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form>`);
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('drForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const fd = Object.fromEntries(new FormData(ev.target).entries());
+          try {
+            await api('/api/expenses', { method: 'POST', body: { category: fd.category, description: (fd.description || '') + (fd.ref ? ' — ' + fd.ref : ''), amount: fd.amount, method: 'cash' } });
+            const c = await api('/api/reports/cash');
+            document.getElementById('drawerNow').textContent = money(c.expectedDrawer);
+            closeModal(); toast(t('saved'));
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      const doSale = async (approval) => {
+        const tt = totals();
+        const payments = [
+          { method: 'cash', amount: tt.cash },
+          { method: 'card', amount: tt.card },
+          { method: 'credit', amount: tt.credit }
+        ].filter((p) => p.amount > 0);
+        if (tt.remaining > 0.01) { toast('المبلغ المدفوع أقل من الإجمالي — سجّل الباقي آجل أو كامل', true); return; }
+        const body = {
+          items: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price })),
+          discount: tt.disc, shipping: tt.ship,
+          customer_id: document.getElementById('posCustomer').value || null,
+          payments, paid: tt.cash + tt.card,
+          payment_method: payments.length ? payments[0].method : 'cash',
+          note: approval ? 'موافقة: ' + approval : null
+        };
+        try {
+          const out = await api('/api/sales', { method: 'POST', body });
+          cart.length = 0;
+          ['payCash', 'payCard', 'payCredit', 'posDiscount', 'posShipping'].forEach((id) => { document.getElementById(id).value = id === 'posDiscount' ? '0' : ''; });
+          paint();
+          const c = await api('/api/reports/cash');
+          document.getElementById('drawerNow').textContent = money(c.expectedDrawer);
+          showReceipt(out.sale, out.items);
+        } catch (err) { toast(errMsg(err), true); }
+      };
+      const pay = () => {
+        if (!cart.length) return toast(t('emptyCart'), true);
+        const tt = totals();
+        if (tt.remaining > 0.01) {
+          const box = document.getElementById('payCredit');
+          box.value = (Number(box.value) || 0) + Math.round(tt.remaining * 100) / 100;
+          paint();
+          toast('تم تحويل الباقي آجل — اختار العميل');
+          return;
+        }
+        if (tt.total >= threshold && S.user.role === 'cashier') {
+          openModal(`<h2>موافقة مطلوبة</h2>
+            <p class="muted">الفاتورة ${money(tt.total)} ${esc(cur())} أكبر من حد الموافقة (${money(threshold)}). محتاج موافقة مدير.</p>
+            <form id="apprForm">
+              <div class="field"><label>إيميل المدير</label><input name="email" type="email" required></div>
+              <div class="field"><label>كلمة السر</label><input name="password" type="password" required></div>
+              <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">موافقة وإتمام</button></div>
+            </form>`);
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('apprForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            const fd = Object.fromEntries(new FormData(ev.target).entries());
+            try { const r = await api('/api/auth/approve', { method: 'POST', body: fd }); closeModal(); doSale(r.by); }
+            catch (err) { toast('موافقة غير صحيحة', true); }
+          };
+          return;
+        }
+        doSale(null);
+      };
+      document.getElementById('checkout').onclick = pay;
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'F2') { ev.preventDefault(); document.getElementById('posSearch').focus(); }
+        if (ev.key === 'F3') { ev.preventDefault(); document.getElementById('posBarcode').focus(); }
+        if (ev.key === 'F4') { ev.preventDefault(); document.getElementById('payCash').focus(); }
+        if (ev.key === 'F8') { ev.preventDefault(); holdCart(); }
+        if (ev.key === 'F9') { ev.preventDefault(); pay(); }
+      });
+      paint();
+    };
+    return { title: t('pos'), html, bind };
+  }
+
+  async function viewReturnsV5() {
+    const list = await api('/api/sales');
+    const voids = list.sales.filter((x) => x.status === 'void');
+    const rows = voids.map((x) => `<tr><td class="num">${esc(x.number)}</td><td class="muted">${fmtDate(x.created_at)}</td>
+      <td>${esc(x.customer_name || t('walkIn'))}</td><td class="num">${money(x.total)}</td>
+      <td><span class="tag red">${t('void')}</span></td></tr>`).join('');
+    const html = `
+      <div class="card" style="margin-bottom:12px">
+        <h3><i class="ti ti-arrow-back-up"></i>مرتجع / استرداد</h3>
+        <p class="muted">ابحث برقم الإيصال (أو باركود الفاتورة) لاسترجاع العملية.</p>
+        <div class="row" style="gap:8px">
+          <div class="search"><i class="ti ti-search"></i><input id="rcSearch" placeholder="رقم الإيصال مثل INV-26-00037"></div>
+          <button class="btn primary" id="rcFind">بحث</button>
+        </div>
+        <div id="rcResult" style="margin-top:12px"></div>
+      </div>
+      <div class="card"><h3><i class="ti ti-list"></i>المرتجعات السابقة</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('statusCol')}</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="5" class="empty">مفيش مرتجعات في الفترة دي</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const run = async () => {
+        const q = document.getElementById('rcSearch').value.trim();
+        const box = document.getElementById('rcResult');
+        if (!q) return;
+        const found = list.sales.find((x) => x.number.toLowerCase() === q.toLowerCase()) || list.sales.find((x) => x.number.toLowerCase().includes(q.toLowerCase()));
+        if (!found) { box.innerHTML = `<div class="empty">مفيش فاتورة بالرقم ده</div>`; return; }
+        box.innerHTML = `<div class="row" style="gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px">
+          <div><b>${esc(found.number)}</b><div class="muted">${fmtDate(found.created_at)} · ${esc(found.customer_name || t('walkIn'))}</div></div>
+          <div class="spacer"></div>
+          <div class="num"><b>${money(found.total)}</b> ${esc(cur())}</div>
+          ${found.status === 'void' ? `<span class="tag red">${t('void')}</span>` : `<button class="btn danger sm" id="refundBtn">استرداد كامل</button>`}
+        </div>`;
+        const rb = document.getElementById('refundBtn');
+        if (rb) rb.onclick = async () => {
+          if (!confirm('استرداد الفاتورة بالكامل؟')) return;
+          try { await api('/api/sales/' + found.id + '/void', { method: 'POST' }); toast('تم الاسترداد'); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.getElementById('rcFind').onclick = run;
+      document.getElementById('rcSearch').onkeydown = (ev) => { if (ev.key === 'Enter') run(); };
+    };
+    return { title: t('returns'), html, bind };
+  }
+
   /* ---------- router ---------- */
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
-    { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOS },
+    { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
     { path: '/app/shifts', key: 'shifts', cap: 'pos.use', fn: viewShiftsV3 },
-    { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturns },
+    { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturnsV5 },
     { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImportV3 },
     { path: '/app/hr', key: 'hr', cap: 'users.manage', fn: viewHR },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },

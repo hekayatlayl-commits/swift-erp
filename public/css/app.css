@@ -241,3 +241,10 @@ html[data-theme="dark"] .main{background:#101216}
   .top{margin:10px 10px 0; padding:8px 10px}
   .ws-chip,.role-chip,.who-name{display:none}
 }
+.drawerbar{display:flex;align-items:center;gap:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin-bottom:12px;box-shadow:0 6px 18px rgba(14,26,43,.05);flex-wrap:wrap}
+.drawer-chip{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
+.drawer-chip b{color:var(--green);font-family:var(--display);font-size:15px}
+.pay-split{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pay-split .field{margin:0}
+.pay-split label{font-size:11.5px}
+.line .neg{color:var(--amber);font-weight:700}

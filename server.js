@@ -158,7 +158,7 @@ app.get('/api/settings', requireCap('settings.manage'), wrap(async (req, res) =>
 app.put('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
   if (req.user.tenant !== 'real') return res.status(403).json({ error: 'demo_readonly' });
   const patch = req.body && typeof req.body === 'object' ? req.body : {};
-  const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en', 'tax_number', 'logo_text'];
+  const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en', 'tax_number', 'logo_text', 'approval_threshold'];
   const clean = {};
   for (const key of allowed) if (key in patch) clean[key] = String(patch[key]).slice(0, 200);
   await db.setSettings(clean);
@@ -486,12 +486,13 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     for (const it of rawItems) {
       const qty = num(it.qty);
       if (qty <= 0) continue;
-      const { rows } = await client.query('SELECT id, name, price, cost, qty FROM products WHERE id = $1 FOR UPDATE', [num(it.product_id)]);
+      const { rows } = await client.query('SELECT id, name, price, cost, qty, type FROM products WHERE id = $1 FOR UPDATE', [num(it.product_id)]);
       const p = rows[0];
       if (!p) throw Object.assign(new Error('product_not_found'), { status: 400 });
-      if (p.qty < qty) throw Object.assign(new Error('insufficient_stock'), { status: 400, detail: p.name });
+      const isService = p.type === 'service';
+      if (!isService && p.qty < qty) throw Object.assign(new Error('insufficient_stock'), { status: 400, detail: p.name });
       const price = it.price !== undefined && it.price !== null && it.price !== '' ? num(it.price, p.price) : p.price;
-      prepared.push({ product_id: p.id, name: p.name, qty, price, cost: p.cost, total: round2(price * qty) });
+      prepared.push({ product_id: p.id, name: p.name, qty, price, cost: p.cost, total: round2(price * qty), isService });
     }
     if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
     const subtotal = round2(prepared.reduce((s, it) => s + it.total, 0));
@@ -499,11 +500,26 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     const shipping = Math.max(0, num(req.body.shipping, 0));
     const tax = round2((subtotal - discount) * taxRate / 100);
     const total = round2(subtotal - discount + tax + shipping);
-    const method = ['cash', 'card', 'credit'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
-    const paid = req.body.paid === undefined || req.body.paid === '' ? total : num(req.body.paid, total);
+    const rawPayments = Array.isArray(req.body.payments) ? req.body.payments.filter((p) => num(p.amount) > 0) : [];
+    let method;
+    let paid;
+    let payments = [];
+    if (rawPayments.length) {
+      const cash = round2(rawPayments.filter((p) => p.method === 'cash').reduce((x, p) => x + num(p.amount), 0));
+      const card = round2(rawPayments.filter((p) => p.method === 'card').reduce((x, p) => x + num(p.amount), 0));
+      const credit = round2(rawPayments.filter((p) => p.method === 'credit').reduce((x, p) => x + num(p.amount), 0));
+      paid = round2(cash + card);
+      method = [cash, card, credit].filter((v) => v > 0).length > 1 ? 'mixed' : (credit > 0 && cash === 0 && card === 0 ? 'credit' : (card > 0 && cash === 0 ? 'card' : 'cash'));
+      payments = [{ method: 'cash', amount: cash }, { method: 'card', amount: card }, { method: 'credit', amount: credit }].filter((p) => p.amount > 0);
+    } else {
+      method = ['cash', 'card', 'credit'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
+      paid = req.body.paid === undefined || req.body.paid === '' ? total : num(req.body.paid, total);
+      payments = [{ method, amount: round2(paid) }];
+    }
     const customerId = req.body.customer_id ? num(req.body.customer_id) : null;
-    if (method === 'credit' && !customerId) throw Object.assign(new Error('customer_required_for_credit'), { status: 400 });
-    const change = method === 'cash' ? Math.max(0, round2(paid - total)) : 0;
+    const creditPart = round2(Math.max(0, total - paid));
+    if (creditPart > 0 && !customerId) throw Object.assign(new Error('customer_required_for_credit'), { status: 400 });
+    const change = method === 'cash' || method === 'mixed' ? Math.max(0, round2(paid - total)) : 0;
     const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
     const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
     const branchId = req.body.branch_id ? num(req.body.branch_id) : await defaultBranchId();
@@ -517,8 +533,8 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
         'INSERT INTO sale_items (sale_id, product_id, name, qty, price, cost, total) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [sale.rows[0].id, it.product_id, it.name, it.qty, it.price, it.cost, it.total]
       );
-      await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
-      if (branchId) {
+      if (!it.isService) await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
+      if (branchId && !it.isService) {
         await client.query(
           `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
            ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty - $3`,
@@ -530,8 +546,11 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
         [it.product_id, -it.qty, number, req.user.id]
       );
     }
-    if (method === 'credit' && customerId) {
-      await client.query('UPDATE customers SET balance = balance + $1 WHERE id = $2', [round2(total - paid), customerId]);
+    for (const p of payments) {
+      await client.query('INSERT INTO sale_payments (sale_id, method, amount) VALUES ($1,$2,$3)', [sale.rows[0].id, p.method, p.amount]);
+    }
+    if (creditPart > 0 && customerId) {
+      await client.query('UPDATE customers SET balance = balance + $1 WHERE id = $2', [creditPart, customerId]);
     }
     await client.query('COMMIT');
     const items = await db.pool.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [sale.rows[0].id]);
@@ -568,8 +587,9 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
         [it.product_id, it.qty, sale.number, req.user.id]
       );
     }
-    if (sale.payment_method === 'credit' && sale.customer_id) {
-      await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [round2(sale.total - sale.paid), sale.customer_id]);
+    if (sale.customer_id) {
+      const creditLeft = round2(Math.max(0, num(sale.total) - num(sale.paid)));
+      if (creditLeft > 0) await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [creditLeft, sale.customer_id]);
     }
     await client.query(`UPDATE sales SET status = 'void', note = coalesce(note,'') || ' [void]' WHERE id = $1`, [sale.id]);
     await client.query('COMMIT');
@@ -771,11 +791,14 @@ app.get('/api/reports/shift/:id', requireCap('reports.read'), wrap(async (req, r
   const sh = rows[0];
   if (!sh) return res.status(404).json({ error: 'not_found' });
   const [sales] = (await db.pool.query(
-    `SELECT coalesce(sum(total) FILTER (WHERE payment_method='cash'),0)::float8 AS cash,
-            coalesce(sum(total) FILTER (WHERE payment_method='card'),0)::float8 AS card,
-            coalesce(sum(total) FILTER (WHERE payment_method='credit'),0)::float8 AS credit,
-            count(*)::int AS invoices
-     FROM sales WHERE status='completed' AND created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)`,
+    `SELECT
+       coalesce((SELECT sum(sp.amount) FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id
+                 WHERE s.status='completed' AND sp.method='cash' AND s.created_at >= $1 AND ($2::timestamptz IS NULL OR s.created_at <= $2)),0)::float8 AS cash,
+       coalesce((SELECT sum(sp.amount) FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id
+                 WHERE s.status='completed' AND sp.method='card' AND s.created_at >= $1 AND ($2::timestamptz IS NULL OR s.created_at <= $2)),0)::float8 AS card,
+       coalesce((SELECT sum(sp.amount) FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id
+                 WHERE s.status='completed' AND sp.method='credit' AND s.created_at >= $1 AND ($2::timestamptz IS NULL OR s.created_at <= $2)),0)::float8 AS credit,
+       (SELECT count(*)::int FROM sales WHERE status='completed' AND created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)) AS invoices`,
     [sh.opened_at, sh.closed_at]
   )).rows;
   const [exp] = (await db.pool.query(
@@ -1123,6 +1146,20 @@ app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) =
     invoices: num(sales.invoices),
     expectedDrawer: round2(num(sales.cash_in) - num(exp.cash_out))
   });
+}));
+
+
+app.post('/api/auth/approve', requireAuth, wrap(async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!email || !password) return res.status(400).json({ error: 'missing_fields' });
+  const tenant = req.user.tenant === 'real' ? 'real' : 'demo';
+  const { rows } = await db.pools[tenant].query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+  const u = rows[0];
+  if (!u || !u.active || !['admin', 'manager'].includes(u.role) || !verifyPassword(password, u.pass_hash)) {
+    return res.status(401).json({ error: 'invalid_approval' });
+  }
+  res.json({ approved: true, by: u.name, role: u.role });
 }));
 
 /* ---------------- demo data reset ---------------- */
