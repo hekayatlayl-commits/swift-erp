@@ -347,3 +347,17 @@ html[data-theme="dark"] .main{background:#101216}
   .stat .val{font-size:22px}
   .top h1{font-size:14px}
 }
+
+/* mobile overflow guards */
+@media (max-width:820px){
+  html,body{overflow-x:hidden; max-width:100%}
+  .shell,.main,.content{max-width:100%; min-width:0}
+  .posv2,.drawerbar,.pos-main,.card{max-width:100%; min-width:0}
+  .pos-main .row{flex-wrap:wrap}
+  .pos-main .row > *{min-width:0}
+  .cartv2{width:100%; max-width:100%}
+  .chart .bar span{display:none}
+  .chart{height:120px}
+  .bar-row{font-size:13px}
+  .drawerbar .drawer-chip{font-size:12.5px; flex:1 1 100%}
+}
