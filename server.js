@@ -765,7 +765,9 @@ app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, re
 
 app.get('/api/users', requireCap('users.manage'), wrap(async (req, res) => {
   const { rows } = await db.pool.query(
-    `SELECT u.id, u.name, u.email, u.role, u.active, u.created_at, u.branch_id, b.name AS branch_name
+    `SELECT u.id, u.name, u.email, u.role, u.active, u.created_at, u.branch_id,
+            coalesce(b.name, (SELECT name FROM branches ORDER BY is_default DESC, id LIMIT 1)) AS branch_name,
+            (u.branch_id IS NULL) AS branch_default
      FROM users u LEFT JOIN branches b ON b.id = u.branch_id ORDER BY u.id`
   );
   res.json({ users: rows });

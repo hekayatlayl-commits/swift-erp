@@ -1129,7 +1129,7 @@
     const rows = list.users.map((u) => `<tr>
       <td><strong>${esc(u.name)}</strong><div class="muted">${esc(u.email)}</div></td>
       <td><span class="tag orange">${esc(u.role)}</span></td>
-      <td>${esc(u.branch_name || '—')}</td>
+      <td>${esc(u.branch_name || '—')}${u.branch_default ? ' <span class="muted" style="font-size:11px">(افتراضي)</span>' : ''}</td>
       <td><span class="tag ${u.active ? 'ok' : 'red'}">${esc(u.active ? t('active') : t('inactive'))}</span></td>
       <td class="row end"><button class="btn sm ghost" data-edit="${u.id}"><i class="ti ti-pencil"></i></button>
       <button class="btn sm danger" data-del="${u.id}"><i class="ti ti-trash"></i></button></td></tr>`).join('');
