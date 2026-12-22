@@ -180,12 +180,15 @@ app.post('/api/products', requireCap('products.write'), wrap(async (req, res) =>
   if (!name) return res.status(400).json({ error: 'name_required' });
   const qty = num(b.qty, 0);
   const { rows } = await db.pool.query(
-    `INSERT INTO products (sku, barcode, name, name_en, category_id, unit, cost, price, qty, reorder, image_url)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    `INSERT INTO products (sku, barcode, name, name_en, category_id, unit, cost, price, qty, reorder, image_url, type, description, web_visible, price_group_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
     [
       b.sku || null, b.barcode || null, name, b.name_en || null,
       b.category_id ? num(b.category_id) : null, b.unit || 'pc',
-      num(b.cost), num(b.price), qty, num(b.reorder), b.image_url || null
+      num(b.cost), num(b.price), qty, num(b.reorder), b.image_url || null,
+      ['stock', 'service', 'offer'].includes(b.type) ? b.type : 'stock',
+      b.description || null, b.web_visible === undefined ? true : (b.web_visible === true || b.web_visible === 'true' || b.web_visible === 'on'),
+      b.price_group_id ? num(b.price_group_id) : null
     ]
   );
   const product = rows[0];
@@ -201,12 +204,16 @@ app.post('/api/products', requireCap('products.write'), wrap(async (req, res) =>
 app.put('/api/products/:id', requireCap('products.write'), wrap(async (req, res) => {
   const b = req.body || {};
   const { rows } = await db.pool.query(
-    `UPDATE products SET sku=$1, barcode=$2, name=$3, name_en=$4, category_id=$5, unit=$6, cost=$7, price=$8, reorder=$9, active=$10, image_url=$11
-     WHERE id=$12 RETURNING *`,
+    `UPDATE products SET sku=$1, barcode=$2, name=$3, name_en=$4, category_id=$5, unit=$6, cost=$7, price=$8, reorder=$9, active=$10, image_url=$11,
+       type=$12, description=$13, web_visible=$14, price_group_id=$15
+     WHERE id=$16 RETURNING *`,
     [
       b.sku || null, b.barcode || null, String(b.name || '').trim(), b.name_en || null,
       b.category_id ? num(b.category_id) : null, b.unit || 'pc',
-      num(b.cost), num(b.price), num(b.reorder), b.active !== false, b.image_url || null, req.params.id
+      num(b.cost), num(b.price), num(b.reorder), b.active !== false, b.image_url || null,
+      ['stock', 'service', 'offer'].includes(b.type) ? b.type : 'stock',
+      b.description || null, b.web_visible === undefined ? true : (b.web_visible === true || b.web_visible === 'true' || b.web_visible === 'on'),
+      b.price_group_id ? num(b.price_group_id) : null, req.params.id
     ]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
@@ -253,9 +260,10 @@ app.get('/api/inventory/movements', requireCap('inventory.read'), wrap(async (re
 
 app.get('/api/customers', requireCap('customers.read'), wrap(async (req, res) => {
   const q = String(req.query.q || '').trim();
-  const base = `SELECT c.*, (SELECT count(*)::int FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed') AS invoices_count,
+  const base = `SELECT c.*, g.name AS group_name, g.discount_percent,
+      (SELECT count(*)::int FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed') AS invoices_count,
       (SELECT coalesce(sum(s.total - s.paid), 0)::float8 FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed' AND s.payment_method = 'credit') AS remaining
-    FROM customers c`;
+    FROM customers c LEFT JOIN price_groups g ON g.id = c.group_id`;
   const { rows } = q
     ? await db.pool.query(`${base} WHERE lower(c.name) LIKE $1 OR coalesce(c.phone,'') LIKE $1 ORDER BY c.id DESC LIMIT 200`, [`%${q.toLowerCase()}%`])
     : await db.pool.query(`${base} ORDER BY c.id DESC LIMIT 200`);
@@ -266,16 +274,16 @@ app.post('/api/customers', requireCap('customers.write'), wrap(async (req, res) 
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'name_required' });
   const { rows } = await db.pool.query(
-    'INSERT INTO customers (name, phone, email, address) VALUES ($1,$2,$3,$4) RETURNING *',
-    [name, req.body.phone || null, req.body.email || null, req.body.address || null]
+    'INSERT INTO customers (name, phone, email, address, group_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+    [name, req.body.phone || null, req.body.email || null, req.body.address || null, req.body.group_id ? num(req.body.group_id) : null]
   );
   res.json({ customer: rows[0] });
 }));
 
 app.put('/api/customers/:id', requireCap('customers.write'), wrap(async (req, res) => {
   const { rows } = await db.pool.query(
-    'UPDATE customers SET name=$1, phone=$2, email=$3, address=$4 WHERE id=$5 RETURNING *',
-    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null, req.params.id]
+    'UPDATE customers SET name=$1, phone=$2, email=$3, address=$4, group_id=$5 WHERE id=$6 RETURNING *',
+    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null, req.body.group_id ? num(req.body.group_id) : null, req.params.id]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
   res.json({ customer: rows[0] });
@@ -695,6 +703,113 @@ app.delete('/api/users/:id', requireCap('users.manage'), wrap(async (req, res) =
   res.json({ ok: true });
 }));
 
+
+
+/* ---------------- price groups ---------------- */
+
+app.get('/api/price-groups', requireAuth, wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT g.*, (SELECT count(*)::int FROM customers c WHERE c.group_id = g.id) AS customers_count
+     FROM price_groups g ORDER BY g.id`
+  );
+  res.json({ groups: rows });
+}));
+
+app.post('/api/price-groups', requireCap('customers.write'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query(
+    'INSERT INTO price_groups (name, discount_percent) VALUES ($1,$2) RETURNING *',
+    [name, num(req.body.discount_percent, 0)]
+  );
+  res.json({ group: rows[0] });
+}));
+
+app.put('/api/price-groups/:id', requireCap('customers.write'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    'UPDATE price_groups SET name=$1, discount_percent=$2 WHERE id=$3 RETURNING *',
+    [String(req.body.name || '').trim(), num(req.body.discount_percent, 0), req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ group: rows[0] });
+}));
+
+app.delete('/api/price-groups/:id', requireCap('customers.write'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM price_groups WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/* ---------------- shift drawer report ---------------- */
+
+app.get('/api/reports/shift/:id', requireCap('reports.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM shifts WHERE id = $1', [req.params.id]);
+  const sh = rows[0];
+  if (!sh) return res.status(404).json({ error: 'not_found' });
+  const [sales] = (await db.pool.query(
+    `SELECT coalesce(sum(total) FILTER (WHERE payment_method='cash'),0)::float8 AS cash,
+            coalesce(sum(total) FILTER (WHERE payment_method='card'),0)::float8 AS card,
+            coalesce(sum(total) FILTER (WHERE payment_method='credit'),0)::float8 AS credit,
+            count(*)::int AS invoices
+     FROM sales WHERE status='completed' AND created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)`,
+    [sh.opened_at, sh.closed_at]
+  )).rows;
+  const [exp] = (await db.pool.query(
+    `SELECT coalesce(sum(amount),0)::float8 AS total FROM expenses WHERE created_at >= $1 AND ($2::timestamptz IS NULL OR created_at <= $2)`,
+    [sh.opened_at, sh.closed_at]
+  )).rows;
+  const cash = num(sales.cash);
+  const expected = round2(num(sh.opening_cash) + cash - num(exp.total));
+  res.json({
+    shift: sh,
+    sales: { cash, card: num(sales.card), credit: num(sales.credit), invoices: num(sales.invoices) },
+    expenses: num(exp.total),
+    opening: num(sh.opening_cash),
+    expected,
+    counted: sh.closing_cash == null ? null : num(sh.closing_cash),
+    difference: sh.closing_cash == null ? null : round2(num(sh.closing_cash) - expected)
+  });
+}));
+
+/* ---------------- purchase edit / delete ---------------- */
+
+app.put('/api/purchases/:id', requireCap('purchases.write'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    'UPDATE purchases SET note = $1, paid = $2 WHERE id = $3 RETURNING *',
+    [String(req.body.note || ''), num(req.body.paid, 0), req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ purchase: rows[0] });
+}));
+
+app.delete('/api/purchases/:id', requireCap('purchases.write'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM purchases WHERE id = $1', [req.params.id]);
+    const pu = rows[0];
+    if (!pu) throw Object.assign(new Error('not_found'), { status: 404 });
+    const items = await client.query('SELECT * FROM purchase_items WHERE purchase_id = $1', [pu.id]);
+    for (const it of items.rows) {
+      if (!it.product_id) continue;
+      await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
+      if (pu.branch_id) {
+        await client.query('UPDATE branch_stock SET qty = qty - $1 WHERE branch_id = $2 AND product_id = $3', [it.qty, pu.branch_id, it.product_id]);
+      }
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'purchase_return',$3,'حذف أمر شراء',$4)`,
+        [it.product_id, -it.qty, pu.number, req.user.id]
+      );
+    }
+    await client.query('DELETE FROM purchases WHERE id = $1', [pu.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
 
 /* ---------------- branches & transfers ---------------- */
 

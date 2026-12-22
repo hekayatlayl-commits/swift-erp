@@ -1785,22 +1785,550 @@
     return { title: t('settings'), html, bind };
   }
 
+
+  /* ================= v3: product types, price groups, labels, imports ================= */
+
+  const TYPE_LABEL = { stock: 'مخزون', service: 'خدمة', offer: 'عرض' };
+
+  function printLabels(items) {
+    const w = window.open('', '_blank', 'width=900,height=700');
+    if (!w) { toast('Popup blocked', true); return; }
+    const rows = items.map((p) => `
+      <div class="label">
+        <div class="lname">${esc(p.name)}</div>
+        <div class="lprice">${money(p.price)} ${esc(cur())}</div>
+        <svg class="barcode" data-code="${esc(p.barcode || p.sku || String(p.id))}"></svg>
+        <div class="lcode">${esc(p.barcode || p.sku || '')}</div>
+      </div>`).join('');
+    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>labels</title>
+      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+      <style>
+        body{font-family:system-ui,sans-serif;margin:10px}
+        .sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+        .label{border:1px dashed #bbb;border-radius:6px;padding:8px;text-align:center;break-inside:avoid}
+        .lname{font-size:11px;font-weight:700;margin-bottom:2px}
+        .lprice{font-size:12px;color:#f0512a;font-weight:800}
+        .barcode{width:100%;height:44px}
+        .lcode{font-size:9px;color:#666;letter-spacing:1px}
+      </style></head><body>
+      <div class="sheet">${rows}</div>
+      <script>
+        document.querySelectorAll('.barcode').forEach(function(el){
+          try { JsBarcode(el, el.getAttribute('data-code'), {format:'CODE128', displayValue:false, margin:0, height:44}); } catch(e) {}
+        });
+        setTimeout(function(){ window.print(); }, 600);
+      <\/script></body></html>`);
+    w.document.close();
+  }
+
+  function productFormV3(v, categories, groups) {
+    return `
+      <h2>${v && v.id ? t('edit') : t('add')} · ${t('products')}</h2>
+      <form id="prodForm" class="grid g2">
+        <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(v ? v.name : '')}"></div>
+        <div class="field"><label>${t('nameEn')}</label><input name="name_en" value="${esc(v ? v.name_en || '' : '')}"></div>
+        <div class="field"><label>${t('unit')}</label><input name="unit" value="${esc(v ? v.unit || 'pc' : 'pc')}"></div>
+        <div class="field"><label>${t('type')}</label><select name="type">
+          <option value="stock" ${v && v.type === 'stock' ? 'selected' : ''}>مخزون</option>
+          <option value="service" ${v && v.type === 'service' ? 'selected' : ''}>خدمة</option>
+          <option value="offer" ${v && v.type === 'offer' ? 'selected' : ''}>عرض</option>
+        </select></div>
+        <div class="field"><label>${t('category')}</label><select name="category_id"><option value="">—</option>
+          ${categories.map((c) => `<option value="${c.id}" ${v && Number(v.category_id) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>${t('price')}</label><input name="price" type="number" step="0.01" min="0" value="${esc(v ? v.price : 0)}"></div>
+        <div class="field"><label>${t('cost')}</label><input name="cost" type="number" step="0.01" min="0" value="${esc(v ? v.cost : 0)}"></div>
+        <div class="field"><label>${t('barcode')}</label><div class="row" style="gap:6px"><input name="barcode" value="${esc(v ? v.barcode || '' : '')}" style="flex:1"><button type="button" class="btn sm ghost" id="genBarcode"><i class="ti ti-refresh"></i></button></div></div>
+        <div class="field"><label>كود المنتج</label><input name="sku" value="${esc(v ? v.sku || '' : '')}"></div>
+        ${v && v.id ? '' : `<div class="field"><label>${t('stock')}</label><input name="qty" type="number" step="0.001" value="0"></div>`}
+        <div class="field"><label>أقل كمية</label><input name="reorder" type="number" step="0.001" value="${esc(v ? v.reorder : 0)}"></div>
+        <div class="field"><label>مجموعة الأسعار</label><select name="price_group_id"><option value="">—</option>
+          ${groups.map((g) => `<option value="${g.id}" ${v && Number(v.price_group_id) === g.id ? 'selected' : ''}>${esc(g.name)} (${esc(g.discount_percent)}%)</option>`).join('')}</select></div>
+        <div class="field"><label>${t('imageUrl')}</label><input name="image_url" value="${esc(v ? v.image_url || '' : '')}" placeholder="https://..."></div>
+        <div class="field" style="grid-column:1/-1"><label>${t('description')}</label><textarea name="description" rows="2">${esc(v ? v.description || '' : '')}</textarea></div>
+        <div class="field" style="grid-column:1/-1"><label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="web_visible" style="width:auto" ${!v || v.web_visible ? 'checked' : ''}> إظهار المنتج في المتجر الإلكتروني</label></div>
+        <div class="row end" style="grid-column:1/-1"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+      </form>`;
+  }
+
+  async function viewProductsV3() {
+    const [categories, groups, list] = await Promise.all([loadCategories(), api('/api/price-groups'), api('/api/products')]);
+    const products = list.products;
+    const rows = products.map((p) => `<tr data-type="${esc(p.type || 'stock')}">
+      <td><div class="row" style="gap:8px"><span class="pimg sm">${productImage(p)}</span><strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong></div><div class="muted">${esc(p.sku || '')}</div></td>
+      <td><span class="tag">${esc(TYPE_LABEL[p.type] || TYPE_LABEL.stock)}</span></td>
+      <td>${esc(p.unit || 'pc')}</td>
+      <td>${esc(p.category_name || '—')}</td>
+      <td class="num">${money(p.price)}</td>
+      <td class="num">${money(p.cost)}</td>
+      <td class="num"><span class="tag ${Number(p.qty) <= 0 ? 'red' : Number(p.qty) <= Number(p.reorder) ? 'warn' : 'ok'}">${esc(p.qty)}</span></td>
+      <td><span class="tag ${p.active ? 'ok' : 'red'}">${p.active ? t('active') : t('inactive')}</span></td>
+      <td class="row end">
+        ${can('products.write') ? `<button class="btn sm ghost" data-edit="${p.id}"><i class="ti ti-pencil"></i></button>` : ''}
+        ${can('products.write') ? `<button class="btn sm ghost" data-label="${p.id}" title="باركود"><i class="ti ti-barcode"></i></button>` : ''}
+        ${can('inventory.write') ? `<button class="btn sm ghost" data-adjust="${p.id}"><i class="ti ti-adjustments"></i></button>` : ''}
+        ${can('products.write') ? `<button class="btn sm danger" data-del="${p.id}"><i class="ti ti-trash"></i></button>` : ''}
+      </td></tr>`).join('');
+    const html = `
+      <div class="row">
+        <div class="search"><i class="ti ti-search"></i><input id="prodSearch" placeholder="${t('search')}"></div>
+        ${can('products.write') ? `<button class="btn ghost" id="groupBtn"><i class="ti ti-layers"></i>مجموعات الأسعار</button>` : ''}
+        ${can('products.write') ? `<button class="btn ghost" id="catBtn"><i class="ti ti-tags"></i>${t('categories')}</button>` : ''}
+        ${can('products.write') ? `<button class="btn primary" id="addProd"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}
+      </div>
+      <div class="chips" id="typeChips">
+        <button class="chip active" data-t="">${t('all')}</button>
+        <button class="chip" data-t="stock">مخزون</button>
+        <button class="chip" data-t="service">خدمة</button>
+        <button class="chip" data-t="offer">عرض</button>
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('type')}</th><th>${t('unit')}</th><th>${t('category')}</th><th>${t('price')}</th><th>${t('cost')}</th><th>${t('stock')}</th><th>${t('statusCol')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="9" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const bind = () => {
+      const byId = (id) => products.find((p) => p.id === Number(id));
+      document.getElementById('prodSearch').oninput = (ev) => {
+        const q = ev.target.value.toLowerCase();
+        document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); });
+      };
+      document.querySelectorAll('#typeChips .chip').forEach((c) => {
+        c.onclick = () => {
+          const ty = c.getAttribute('data-t');
+          document.querySelectorAll('#typeChips .chip').forEach((x) => x.classList.toggle('active', x === c));
+          document.querySelectorAll('tbody tr[data-type]').forEach((tr) => { tr.hidden = ty && tr.getAttribute('data-type') !== ty; });
+        };
+      });
+      const openForm = (p) => {
+        openModal(productFormV3(p, categories, groups.groups));
+        const gen = document.getElementById('genBarcode');
+        if (gen) gen.onclick = () => {
+          const input = document.querySelector('#prodForm [name=barcode]');
+          input.value = String(Date.now()).slice(-12);
+        };
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('prodForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const body = Object.fromEntries(new FormData(ev.target).entries());
+          body.web_visible = document.querySelector('#prodForm [name=web_visible]').checked;
+          try {
+            if (p && p.id) await api('/api/products/' + p.id, { method: 'PUT', body });
+            else await api('/api/products', { method: 'POST', body });
+            closeModal(); toast(t('saved')); S.cache.categories = null; render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      const add = document.getElementById('addProd');
+      if (add) add.onclick = () => openForm(null);
+      document.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => openForm(byId(b.getAttribute('data-edit'))); });
+      document.querySelectorAll('[data-label]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-label'));
+          openModal(`<h2>باركود · ${esc(p.name)}</h2>
+            <div class="row" style="gap:8px;margin-bottom:10px">
+              <label class="row" style="gap:6px;align-items:center"><input id="lblQty" type="number" min="1" max="60" value="6" style="width:80px"> نسخة</label>
+              <button class="btn primary" id="printLbl"><i class="ti ti-printer"></i>${t('print')}</button>
+              <button class="btn ghost" id="cancelBtn">${t('close')}</button>
+            </div>
+            <svg id="bcPreview" style="width:100%;height:70px"></svg>`);
+          try { JsBarcode('#bcPreview', p.barcode || p.sku || String(p.id), { format: 'CODE128', displayValue: true, height: 50, margin: 4 }); } catch (e) {}
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('printLbl').onclick = () => {
+            const n = Math.max(1, Math.min(60, Number(document.getElementById('lblQty').value) || 1));
+            printLabels(Array.from({ length: n }, () => p));
+          };
+        };
+      });
+      const groupBtn = document.getElementById('groupBtn');
+      if (groupBtn) groupBtn.onclick = () => {
+        openModal(`<h2>مجموعات الأسعار</h2>
+          <div>${groups.groups.map((g) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0">
+            <span>${esc(g.name)} · ${esc(g.discount_percent)}% · ${g.customers_count} عميل</span><div class="spacer"></div>
+            <button class="btn sm danger" data-delgroup="${g.id}"><i class="ti ti-trash"></i></button></div>`).join('') || `<div class="empty">${t('noData')}</div>`}</div>
+          <form id="groupForm" class="row" style="margin-top:12px;gap:8px">
+            <input name="name" placeholder="اسم المجموعة" required style="flex:2">
+            <input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="خصم %" style="width:110px">
+            <button class="btn primary" type="submit">${t('add')}</button>
+          </form>`);
+        document.getElementById('groupForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/price-groups', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+        document.querySelectorAll('[data-delgroup]').forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm(t('confirmDelete'))) return;
+            try { await api('/api/price-groups/' + b.getAttribute('data-delgroup'), { method: 'DELETE' }); closeModal(); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        });
+      };
+      const catBtn = document.getElementById('catBtn');
+      if (catBtn) catBtn.onclick = () => {
+        openModal(`<h2>${t('categories')}</h2>
+          <div>${categories.map((c) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${esc(c.name)}</span><div class="spacer"></div><button class="btn sm danger" data-delcat="${c.id}"><i class="ti ti-trash"></i></button></div>`).join('') || `<div class="empty">${t('noData')}</div>`}</div>
+          <form id="catForm" class="row" style="margin-top:12px;gap:8px"><input name="name" placeholder="${t('addCategory')}" required style="flex:1"><button class="btn primary" type="submit">${t('add')}</button></form>`);
+        document.getElementById('catForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/categories', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); S.cache.categories = null; closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+        document.querySelectorAll('[data-delcat]').forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm(t('confirmDelete'))) return;
+            try { await api('/api/categories/' + b.getAttribute('data-delcat'), { method: 'DELETE' }); S.cache.categories = null; closeModal(); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        });
+      };
+      document.querySelectorAll('[data-adjust]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-adjust'));
+          openModal(`<h2>${t('adjust')} · ${esc(p.name)}</h2>
+            <form id="adjForm"><div class="field"><label>${t('delta')}</label><input name="delta" type="number" step="0.001" required autofocus></div>
+            <div class="field"><label>${t('note')}</label><input name="note"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div></form>`);
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('adjForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/products/' + p.id + '/adjust', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/products/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('products'), html, bind };
+  }
+
+
+  /* ================= v3: customers groups, purchases edit/delete, shift report, imports ================= */
+
+  async function viewCustomersV3() {
+    const [list, groups] = await Promise.all([api('/api/customers'), api('/api/price-groups')]);
+    const rows = list.customers.map((c) => `<tr>
+      <td><strong>${esc(c.name)}</strong></td>
+      <td>${esc(c.group_name || '—')}</td>
+      <td>${esc(c.phone || '—')}</td><td>${esc(c.email || '—')}</td>
+      <td class="num">${c.invoices_count}</td>
+      <td class="num">${money(c.remaining || 0)}</td>
+      <td class="num">${money(c.balance)}</td>
+      <td class="row end">${can('customers.write') ? `<button class="btn sm ghost" data-edit="${c.id}"><i class="ti ti-pencil"></i></button><button class="btn sm danger" data-del="${c.id}"><i class="ti ti-trash"></i></button>` : ''}</td>
+    </tr>`).join('');
+    const html = `
+      <div class="row"><div class="search"><i class="ti ti-search"></i><input id="cSearch" placeholder="${t('search')}"></div>
+        ${can('customers.write') ? `<button class="btn ghost" id="grpBtn"><i class="ti ti-layers"></i>مجموعات العملاء</button>` : ''}
+        ${can('customers.write') ? `<button class="btn primary" id="addC"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>المجموعة</th><th>${t('phone')}</th><th>${t('email')}</th><th>${t('invoicesCount')}</th><th>${t('remaining')}</th><th>${t('balance')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const form = (c) => `<h2>${c ? t('edit') : t('add')} · ${t('customers')}</h2>
+      <form id="cForm">
+        <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(c ? c.name : '')}"></div>
+        <div class="field"><label>المجموعة (خصم / مجموعة أسعار)</label><select name="group_id"><option value="">—</option>
+          ${groups.groups.map((g) => `<option value="${g.id}" ${c && Number(c.group_id) === g.id ? 'selected' : ''}>${esc(g.name)} (${esc(g.discount_percent)}%)</option>`).join('')}</select></div>
+        <div class="field"><label>${t('phone')}</label><input name="phone" value="${esc(c ? c.phone || '' : '')}"></div>
+        <div class="field"><label>${t('email')}</label><input name="email" type="email" value="${esc(c ? c.email || '' : '')}"></div>
+        <div class="field"><label>${t('address')}</label><input name="address" value="${esc(c ? c.address || '' : '')}"></div>
+        <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+      </form>`;
+    const bind = () => {
+      const search = document.getElementById('cSearch');
+      search.oninput = () => { const q = search.value.toLowerCase(); document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); }); };
+      const add = document.getElementById('addC');
+      if (add) add.onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('cForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/customers', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      const grpBtn = document.getElementById('grpBtn');
+      if (grpBtn) grpBtn.onclick = () => {
+        openModal(`<h2>مجموعات العملاء</h2>
+          <div>${groups.groups.map((g) => `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${esc(g.name)} · خصم ${esc(g.discount_percent)}% · ${g.customers_count} عميل</span><div class="spacer"></div><button class="btn sm danger" data-delgroup="${g.id}"><i class="ti ti-trash"></i></button></div>`).join('') || `<div class="empty">${t('noData')}</div>`}</div>
+          <form id="grpForm" class="row" style="margin-top:12px;gap:8px">
+            <input name="name" placeholder="اسم المجموعة" required style="flex:2">
+            <input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="نسبة الخصم %" style="width:140px">
+            <button class="btn primary" type="submit">${t('add')}</button>
+          </form>`);
+        document.getElementById('grpForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/price-groups', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+        document.querySelectorAll('[data-delgroup]').forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm(t('confirmDelete'))) return;
+            try { await api('/api/price-groups/' + b.getAttribute('data-delgroup'), { method: 'DELETE' }); closeModal(); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        });
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const c = list.customers.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(form(c));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('cForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/customers/' + c.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/customers/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('customers'), html, bind };
+  }
+
+  async function viewPurchasesV3() {
+    const [list, sup, prods] = await Promise.all([api('/api/purchases'), api('/api/suppliers'), api('/api/products')]);
+    const rows = list.purchases.map((p) => `<tr>
+      <td class="num">${esc(p.number)}</td><td>${esc(p.supplier_name || '—')}</td>
+      <td class="num">${p.items_count}</td><td class="num">${money(p.total)}</td><td class="num">${money(p.paid)}</td>
+      <td><span class="tag ok">${esc(p.status === 'received' ? t('receive') : p.status)}</span></td>
+      <td class="muted">${fmtDate(p.created_at)}</td>
+      <td class="row end">
+        ${can('purchases.write') ? `<button class="btn sm ghost" data-edit="${p.id}"><i class="ti ti-pencil"></i></button>` : ''}
+        ${can('purchases.write') ? `<button class="btn sm danger" data-del="${p.id}"><i class="ti ti-trash"></i></button>` : ''}
+      </td></tr>`).join('');
+    const html = `
+      <div class="row"><div class="spacer"></div>${can('purchases.write') ? `<button class="btn primary" id="newPurchase"><i class="ti ti-plus"></i>${t('newPurchase')}</button>` : ''}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>${t('supplier')}</th><th>${t('items')}</th><th>${t('total')}</th><th>${t('paid')}</th><th>${t('statusCol')}</th><th>${t('date')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const btn = document.getElementById('newPurchase');
+      if (btn) btn.onclick = () => {
+        const lines = [{ id: Date.now() }];
+        const lineHtml = () => lines.map((l) => `
+          <div class="row" data-line="${l.id}" style="margin-bottom:8px">
+            <select data-p style="flex:2">${prods.products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+            <input data-q type="number" min="1" step="1" value="1" style="width:80px">
+            <input data-c type="number" min="0" step="0.01" placeholder="${t('cost')}" style="width:110px">
+            <button type="button" class="btn sm danger" data-rm><i class="ti ti-trash"></i></button>
+          </div>`).join('');
+        openModal(`<h2>${t('newPurchase')}</h2>
+          <form id="poForm">
+            <div class="field"><label>${t('supplier')}</label><select name="supplier_id">${sup.suppliers.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+            <div id="lines">${lineHtml()}</div>
+            <button type="button" class="btn ghost sm" id="addLine"><i class="ti ti-plus"></i>${t('addItem')}</button>
+            <div class="field" style="margin-top:12px"><label>${t('paid')}</label><input name="paid" type="number" step="0.01" value="0"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form>`);
+        const rerender = () => { document.getElementById('lines').innerHTML = lineHtml(); bindLines(); };
+        const bindLines = () => {
+          document.querySelectorAll('#lines [data-rm]').forEach((b) => {
+            b.onclick = () => { const row = b.closest('[data-line]'); const id = Number(row.getAttribute('data-line')); const i = lines.findIndex((x) => x.id === id); lines.splice(i, 1); if (!lines.length) lines.push({ id: Date.now() }); rerender(); };
+          });
+        };
+        bindLines();
+        document.getElementById('addLine').onclick = () => { lines.push({ id: Date.now() }); rerender(); };
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('poForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.target);
+          const items = [];
+          document.querySelectorAll('#lines [data-line]').forEach((row) => {
+            items.push({ product_id: row.querySelector('[data-p]').value, qty: row.querySelector('[data-q]').value, cost: row.querySelector('[data-c]').value || undefined });
+          });
+          try { await api('/api/purchases', { method: 'POST', body: { supplier_id: fd.get('supplier_id'), paid: fd.get('paid'), items } }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const p = list.purchases.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(`<h2>${t('edit')} · ${esc(p.number)}</h2>
+            <form id="poEdit">
+              <div class="field"><label>${t('paid')}</label><input name="paid" type="number" step="0.01" value="${esc(p.paid)}"></div>
+              <div class="field"><label>${t('note')}</label><input name="note" value="${esc(p.note || '')}"></div>
+              <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+            </form>`);
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('poEdit').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/purchases/' + p.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete') + ' — سيتم خصم الكميات من المخزون')) return;
+          try { await api('/api/purchases/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('purchases'), html, bind };
+  }
+
+  async function viewShiftsV3() {
+    const [sh, br] = await Promise.all([api('/api/shifts'), api('/api/branches')]);
+    const open = sh.shifts.find((x) => x.status === 'open');
+    const rows = sh.shifts.map((x) => `<tr>
+      <td class="num">#${x.id}</td><td>${esc(x.branch_name || '—')}</td><td>${esc(x.user_name || '—')}</td>
+      <td class="num">${money(x.opening_cash)}</td><td class="num">${x.closing_cash == null ? '—' : money(x.closing_cash)}</td>
+      <td class="muted">${fmtDate(x.opened_at)}</td><td class="muted">${x.closed_at ? fmtDate(x.closed_at) : '—'}</td>
+      <td><span class="tag ${x.status === 'open' ? 'ok' : ''}">${esc(x.status === 'open' ? 'مفتوحة' : 'مغلقة')}</span></td>
+      <td class="row end"><button class="btn sm ghost" data-report="${x.id}"><i class="ti ti-report"></i></button></td></tr>`).join('');
+    const html = `
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-clock-hour-4"></i>${open ? 'وردية مفتوحة' : 'فتح وردية'}</h3>
+          ${open ? `<p class="muted">${esc(open.branch_name || '')} · ${fmtDate(open.opened_at)} · نقدية ${money(open.opening_cash)} ${esc(cur())}</p>
+            <form id="closeForm" class="row" style="gap:8px"><input name="closing_cash" type="number" step="0.01" placeholder="النقدية المعدودة" style="flex:1" required><button class="btn primary" type="submit">${t('close')}</button></form>`
+            : `<form id="openForm"><div class="field"><label>${t('branch')}</label><select name="branch_id">${br.branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+               <div class="field"><label>النقدية في الدرج</label><input name="opening_cash" type="number" step="0.01" value="0"></div>
+               <button class="btn primary full" type="submit">فتح الوردية</button></form>`}
+        </div>
+        <div class="card"><h3><i class="ti ti-cash-banknote"></i>تقرير الدرج</h3>
+          <p class="muted">اضغط على أيقونة التقرير في أي وردية لعرض المبيعات النقدية والبطاقة والآجل والمصروفات والمتوقع في الدرج والفرق.</p></div>
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>${t('branch')}</th><th>${t('cashier')}</th><th>نقدية افتتاح</th><th>نقدية إغلاق</th><th>${t('from')}</th><th>${t('to')}</th><th>${t('statusCol')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="9" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const of = document.getElementById('openForm');
+      if (of) of.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try { await api('/api/shifts/open', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); toast(t('added')); render(); }
+        catch (err) { toast(errMsg(err), true); }
+      };
+      const cf = document.getElementById('closeForm');
+      if (cf) cf.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try { await api('/api/shifts/' + open.id + '/close', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); toast(t('updated')); render(); }
+        catch (err) { toast(errMsg(err), true); }
+      };
+      document.querySelectorAll('[data-report]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            const r = await api('/api/reports/shift/' + b.getAttribute('data-report'));
+            openModal(`<h2>تقرير درج الوردية #${r.shift.id}</h2>
+              <table><tbody>
+                <tr><td>نقدية الافتتاح</td><td class="num">${money(r.opening)}</td></tr>
+                <tr><td>مبيعات نقدية</td><td class="num">${money(r.sales.cash)}</td></tr>
+                <tr><td>مبيعات بطاقة</td><td class="num">${money(r.sales.card)}</td></tr>
+                <tr><td>مبيعات آجلة</td><td class="num">${money(r.sales.credit)}</td></tr>
+                <tr><td>عدد الفواتير</td><td class="num">${r.sales.invoices}</td></tr>
+                <tr><td>مصروفات نقدية</td><td class="num">-${money(r.expenses)}</td></tr>
+                <tr><td><b>المتوقع في الدرج</b></td><td class="num"><b>${money(r.expected)}</b></td></tr>
+                <tr><td>المعدود</td><td class="num">${r.counted == null ? '—' : money(r.counted)}</td></tr>
+                <tr><td>الفرق</td><td class="num">${r.difference == null ? '—' : money(r.difference)}</td></tr>
+              </tbody></table>
+              <div class="row end" style="margin-top:12px"><button class="btn ghost" id="cancelBtn">${t('close')}</button></div>`);
+            document.getElementById('cancelBtn').onclick = closeModal;
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('shifts'), html, bind };
+  }
+
+  async function viewImportV3() {
+    const tabs = [['products', 'المنتجات'], ['customers', 'جهات الاتصال'], ['prices', 'تحديث الأسعار']];
+    const html = `
+      <div class="tabs" id="impTabs">${tabs.map(([k, l], i) => `<button data-tab="${k}" class="${i === 0 ? 'active' : ''}">${l}</button>`).join('')}</div>
+      <div id="impBody"></div>`;
+    const pane = (key) => {
+      const conf = {
+        products: { head: 'name,sku,barcode,price,cost,qty,unit,category', sample: 'منتج تجربة,SKU-9001,2000001,100,60,10,pc,قرطاسية', label: 'استيراد منتجات' },
+        customers: { head: 'name,phone,email,address', sample: 'عميل تجربة,01000000000,c@example.com,الإسكندرية', label: 'استيراد جهات الاتصال' },
+        prices: { head: 'sku,barcode,price', sample: 'SKU-9001,2000001,120', label: 'تحديث الأسعار' }
+      }[key];
+      return `<div class="card"><h3><i class="ti ti-file-import"></i>${conf.label}</h3>
+        <p class="muted">${conf.head}</p>
+        <div class="row" style="gap:8px;margin-bottom:10px">
+          <button class="btn ghost" id="tplBtn"><i class="ti ti-download"></i>${t('downloadTemplate')}</button>
+          <input type="file" id="csvFile" accept=".csv,text/csv" style="max-width:230px">
+        </div>
+        <button class="btn primary" id="runImport">${t('importRun')}</button>
+        <p class="muted" id="importMsg" style="margin-top:8px"></p></div>`;
+    };
+    const bind = () => {
+      const body = document.getElementById('impBody');
+      const show = (key) => {
+        body.innerHTML = pane(key);
+        const conf = {
+          products: { head: 'name,sku,barcode,price,cost,qty,unit,category', sample: 'منتج تجربة,SKU-9001,2000001,100,60,10,pc,قرطاسية' },
+          customers: { head: 'name,phone,email,address', sample: 'عميل تجربة,01000000000,c@example.com,الإسكندرية' },
+          prices: { head: 'sku,barcode,price', sample: 'SKU-9001,2000001,120' }
+        }[key];
+        document.getElementById('tplBtn').onclick = () => {
+          const blob = new Blob(["\ufeff" + conf.head + '\n' + conf.sample + '\n'], { type: 'text/csv;charset=utf-8' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = key + '-template.csv'; a.click();
+        };
+        document.getElementById('runImport').onclick = async () => {
+          const file = document.getElementById('csvFile').files[0];
+          const msg = document.getElementById('importMsg');
+          if (!file) { msg.textContent = t('chooseFile'); return; }
+          const text = (await file.text()).replace(/\r/g, '');
+          const lines = text.split('\n').filter((l) => l.trim());
+          const head = lines.shift().split(',').map((h) => h.trim().toLowerCase());
+          let ok = 0, fail = 0;
+          for (const line of lines) {
+            const cells = line.match(/("[^"]*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());
+            const row = {};
+            head.forEach((h, i) => { row[h] = cells[i] || ''; });
+            try {
+              if (key === 'products') {
+                await api('/api/products', { method: 'POST', body: { name: row.name, sku: row.sku, barcode: row.barcode, price: row.price, cost: row.cost, qty: row.qty, unit: row.unit || 'pc' } });
+              } else if (key === 'customers') {
+                await api('/api/customers', { method: 'POST', body: { name: row.name, phone: row.phone, email: row.email, address: row.address } });
+              } else {
+                const found = await api('/api/products/barcode/' + encodeURIComponent(row.sku || row.barcode));
+                await api('/api/products/' + found.product.id, { method: 'PUT', body: { ...found.product, price: row.price } });
+              }
+              ok++;
+            } catch (err) { fail++; }
+          }
+          msg.textContent = `${t('imported')}: ${ok} · أخطاء: ${fail}`;
+          toast(t('imported'));
+          render();
+        };
+      };
+      document.querySelectorAll('#impTabs button').forEach((b) => {
+        b.onclick = () => {
+          document.querySelectorAll('#impTabs button').forEach((x) => x.classList.toggle('active', x === b));
+          show(b.getAttribute('data-tab'));
+        };
+      });
+      show('products');
+    };
+    return { title: t('import'), html, bind };
+  }
+
   /* ---------- router ---------- */
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOS },
-    { path: '/app/shifts', key: 'shifts', cap: 'pos.use', fn: viewShifts },
+    { path: '/app/shifts', key: 'shifts', cap: 'pos.use', fn: viewShiftsV3 },
     { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturns },
-    { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImport },
+    { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImportV3 },
     { path: '/app/hr', key: 'hr', cap: 'users.manage', fn: viewHR },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
-    { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProducts },
+    { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProductsV3 },
     { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },
-    { path: '/app/purchases', key: 'purchases', cap: 'purchases.read', fn: viewPurchases },
+    { path: '/app/purchases', key: 'purchases', cap: 'purchases.read', fn: viewPurchasesV3 },
     { path: '/app/branches', key: 'branches', cap: 'inventory.read', fn: viewBranches },
     { path: '/app/expenses', key: 'expenses', cap: 'reports.read', fn: viewExpenses },
     { path: '/app/financials', key: 'financials', cap: 'reports.read', fn: viewFinancials },
-    { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomers },
+    { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomersV3 },
     { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliers },
     { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },
     { path: '/app/users', key: 'users', cap: 'users.manage', fn: viewUsers },
