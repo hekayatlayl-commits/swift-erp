@@ -1,0 +1,727 @@
+const express = require('express');
+const path = require('path');
+const crypto = require('crypto');
+const db = require('./lib/db');
+const { hashPassword, verifyPassword, makeToken, readToken, can } = require('./lib/auth');
+const site = require('./lib/site');
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+
+const COOKIE = 'sw_sid';
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const out = {};
+  header.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx < 0) return;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  });
+  return out;
+}
+
+function setSession(res, user) {
+  const token = makeToken({ uid: user.id, role: user.role });
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.append('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${secure}`);
+}
+
+function clearSession(res) {
+  res.append('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}
+
+async function currentUser(req) {
+  const cookies = parseCookies(req);
+  const payload = readToken(cookies[COOKIE]);
+  if (!payload || !payload.uid) return null;
+  const { rows } = await db.pool.query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
+  const user = rows[0];
+  if (!user || !user.active) return null;
+  return user;
+}
+
+function wrap(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
+const requireAuth = wrap(async (req, res, next) => {
+  const user = await currentUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  req.user = user;
+  next();
+});
+
+function requireCap(cap) {
+  return wrap(async (req, res, next) => {
+    if (!req.user) {
+      const user = await currentUser(req);
+      if (!user) return res.status(401).json({ error: 'unauthorized' });
+      req.user = user;
+    }
+    if (!can(req.user.role, cap)) return res.status(403).json({ error: 'forbidden', cap });
+    next();
+  });
+}
+
+const num = (v, d = 0) => {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : d;
+};
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
+/* ---------------- auth ---------------- */
+
+app.post('/api/auth/login', wrap(async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!email || !password) return res.status(400).json({ error: 'missing_fields' });
+  const { rows } = await db.pool.query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+  const user = rows[0];
+  if (!user || !user.active || !verifyPassword(password, user.pass_hash)) {
+    return res.status(401).json({ error: 'invalid_credentials' });
+  }
+  setSession(res, user);
+  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+}));
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSession(res);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', wrap(async (req, res) => {
+  const user = await currentUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  res.json({ user });
+}));
+
+/* ---------------- settings ---------------- */
+
+app.get('/api/public/config', wrap(async (req, res) => {
+  const s = await db.getSettings();
+  const user = await currentUser(req).catch(() => null);
+  res.json({
+    brand: s.brand_name,
+    brandAr: s.brand_name_ar,
+    currency: s.currency,
+    currencySymbol: s.currency_symbol,
+    taxRate: num(s.tax_rate),
+    user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null
+  });
+}));
+
+app.get('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
+  res.json({ settings: await db.getSettings() });
+}));
+
+app.put('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
+  const patch = req.body && typeof req.body === 'object' ? req.body : {};
+  const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en'];
+  const clean = {};
+  for (const key of allowed) if (key in patch) clean[key] = String(patch[key]).slice(0, 200);
+  await db.setSettings(clean);
+  res.json({ settings: await db.getSettings() });
+}));
+
+/* ---------------- categories ---------------- */
+
+app.get('/api/categories', requireAuth, wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM categories ORDER BY id');
+  res.json({ categories: rows });
+}));
+
+app.post('/api/categories', requireCap('products.write'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query('INSERT INTO categories (name, name_en) VALUES ($1,$2) RETURNING *', [name, req.body.name_en || null]);
+  res.json({ category: rows[0] });
+}));
+
+app.delete('/api/categories/:id', requireCap('products.write'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM categories WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/* ---------------- products ---------------- */
+
+app.get('/api/products', requireCap('products.read'), wrap(async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const params = [];
+  let where = 'WHERE p.active = true';
+  if (q) {
+    params.push(`%${q.toLowerCase()}%`);
+    where += ` AND (lower(p.name) LIKE $1 OR lower(coalesce(p.name_en,'')) LIKE $1 OR lower(coalesce(p.sku,'')) LIKE $1 OR coalesce(p.barcode,'') LIKE $1)`;
+  }
+  if (req.query.category) {
+    params.push(num(req.query.category));
+    where += ` AND p.category_id = $${params.length}`;
+  }
+  if (req.query.low === '1') where += ' AND p.qty <= p.reorder';
+  const { rows } = await db.pool.query(
+    `SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id ${where} ORDER BY p.id DESC LIMIT 500`,
+    params
+  );
+  res.json({ products: rows });
+}));
+
+app.get('/api/products/barcode/:code', requireCap('products.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM products WHERE barcode = $1 OR sku = $1 LIMIT 1', [req.params.code]);
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ product: rows[0] });
+}));
+
+app.post('/api/products', requireCap('products.write'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const qty = num(b.qty, 0);
+  const { rows } = await db.pool.query(
+    `INSERT INTO products (sku, barcode, name, name_en, category_id, unit, cost, price, qty, reorder)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    [
+      b.sku || null, b.barcode || null, name, b.name_en || null,
+      b.category_id ? num(b.category_id) : null, b.unit || 'pc',
+      num(b.cost), num(b.price), qty, num(b.reorder)
+    ]
+  );
+  const product = rows[0];
+  if (qty !== 0) {
+    await db.pool.query(
+      `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'opening','new','رصيد افتتاحي',$3)`,
+      [product.id, qty, req.user.id]
+    );
+  }
+  res.json({ product });
+}));
+
+app.put('/api/products/:id', requireCap('products.write'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const { rows } = await db.pool.query(
+    `UPDATE products SET sku=$1, barcode=$2, name=$3, name_en=$4, category_id=$5, unit=$6, cost=$7, price=$8, reorder=$9, active=$10
+     WHERE id=$11 RETURNING *`,
+    [
+      b.sku || null, b.barcode || null, String(b.name || '').trim(), b.name_en || null,
+      b.category_id ? num(b.category_id) : null, b.unit || 'pc',
+      num(b.cost), num(b.price), num(b.reorder), b.active !== false, req.params.id
+    ]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ product: rows[0] });
+}));
+
+app.delete('/api/products/:id', requireCap('products.write'), wrap(async (req, res) => {
+  await db.pool.query('UPDATE products SET active = false WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+app.post('/api/products/:id/adjust', requireCap('inventory.write'), wrap(async (req, res) => {
+  const delta = num(req.body.delta);
+  if (!delta) return res.status(400).json({ error: 'delta_required' });
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('UPDATE products SET qty = qty + $1 WHERE id = $2 RETURNING *', [delta, req.params.id]);
+    if (!rows[0]) throw Object.assign(new Error('not_found'), { status: 404 });
+    await client.query(
+      `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'adjust','manual',$3,$4)`,
+      [rows[0].id, delta, String(req.body.note || ''), req.user.id]
+    );
+    await client.query('COMMIT');
+    res.json({ product: rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.get('/api/inventory/movements', requireCap('inventory.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT m.*, p.name AS product_name, u.name AS user_name FROM inventory_movements m
+     LEFT JOIN products p ON p.id = m.product_id LEFT JOIN users u ON u.id = m.user_id
+     ORDER BY m.id DESC LIMIT 200`
+  );
+  res.json({ movements: rows });
+}));
+
+/* ---------------- customers & suppliers ---------------- */
+
+app.get('/api/customers', requireCap('customers.read'), wrap(async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const { rows } = q
+    ? await db.pool.query(
+        `SELECT * FROM customers WHERE lower(name) LIKE $1 OR coalesce(phone,'') LIKE $1 ORDER BY id DESC LIMIT 200`,
+        [`%${q.toLowerCase()}%`]
+      )
+    : await db.pool.query('SELECT * FROM customers ORDER BY id DESC LIMIT 200');
+  res.json({ customers: rows });
+}));
+
+app.post('/api/customers', requireCap('customers.write'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query(
+    'INSERT INTO customers (name, phone, email, address) VALUES ($1,$2,$3,$4) RETURNING *',
+    [name, req.body.phone || null, req.body.email || null, req.body.address || null]
+  );
+  res.json({ customer: rows[0] });
+}));
+
+app.put('/api/customers/:id', requireCap('customers.write'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    'UPDATE customers SET name=$1, phone=$2, email=$3, address=$4 WHERE id=$5 RETURNING *',
+    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ customer: rows[0] });
+}));
+
+app.delete('/api/customers/:id', requireCap('customers.write'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM customers WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/suppliers', requireCap('suppliers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT * FROM suppliers ORDER BY id DESC LIMIT 200');
+  res.json({ suppliers: rows });
+}));
+
+app.post('/api/suppliers', requireCap('suppliers.write'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query(
+    'INSERT INTO suppliers (name, phone, email, address) VALUES ($1,$2,$3,$4) RETURNING *',
+    [name, req.body.phone || null, req.body.email || null, req.body.address || null]
+  );
+  res.json({ supplier: rows[0] });
+}));
+
+app.put('/api/suppliers/:id', requireCap('suppliers.write'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    'UPDATE suppliers SET name=$1, phone=$2, email=$3, address=$4 WHERE id=$5 RETURNING *',
+    [String(req.body.name || '').trim(), req.body.phone || null, req.body.email || null, req.body.address || null, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ supplier: rows[0] });
+}));
+
+app.delete('/api/suppliers/:id', requireCap('suppliers.write'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM suppliers WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/* ---------------- purchases ---------------- */
+
+app.get('/api/purchases', requireCap('purchases.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT pu.*, s.name AS supplier_name, u.name AS user_name,
+       (SELECT count(*)::int FROM purchase_items pi WHERE pi.purchase_id = pu.id) AS items_count
+     FROM purchases pu LEFT JOIN suppliers s ON s.id = pu.supplier_id LEFT JOIN users u ON u.id = pu.user_id
+     ORDER BY pu.id DESC LIMIT 100`
+  );
+  res.json({ purchases: rows });
+}));
+
+app.get('/api/purchases/:id', requireCap('purchases.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT pu.*, s.name AS supplier_name FROM purchases pu LEFT JOIN suppliers s ON s.id = pu.supplier_id WHERE pu.id = $1`,
+    [req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  const items = await db.pool.query('SELECT * FROM purchase_items WHERE purchase_id = $1 ORDER BY id', [req.params.id]);
+  res.json({ purchase: rows[0], items: items.rows });
+}));
+
+app.post('/api/purchases', requireCap('purchases.write'), wrap(async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items.filter((it) => num(it.qty) > 0) : [];
+  if (!items.length) return res.status(400).json({ error: 'items_required' });
+  const taxRate = num((await db.getSettings()).tax_rate);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const seq = await client.query(`SELECT nextval('purchase_no_seq') AS n`);
+    const number = `PO-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    let subtotal = 0;
+    const prepared = [];
+    for (const it of items) {
+      const p = await client.query('SELECT id, name, cost FROM products WHERE id = $1', [num(it.product_id)]);
+      if (!p.rows[0]) continue;
+      const cost = num(it.cost, p.rows[0].cost);
+      const total = round2(cost * num(it.qty));
+      subtotal += total;
+      prepared.push({ product_id: p.rows[0].id, name: p.rows[0].name, qty: num(it.qty), cost, total });
+    }
+    if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
+    subtotal = round2(subtotal);
+    const tax = round2(subtotal * taxRate / 100);
+    const total = round2(subtotal + tax);
+    const paid = num(req.body.paid, 0);
+    const purchase = await client.query(
+      `INSERT INTO purchases (number, supplier_id, status, subtotal, tax, total, paid, note, user_id)
+       VALUES ($1,$2,'received',$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [number, req.body.supplier_id ? num(req.body.supplier_id) : null, subtotal, tax, total, paid, req.body.note || null, req.user.id]
+    );
+    for (const it of prepared) {
+      await client.query(
+        'INSERT INTO purchase_items (purchase_id, product_id, name, qty, cost, total) VALUES ($1,$2,$3,$4,$5,$6)',
+        [purchase.rows[0].id, it.product_id, it.name, it.qty, it.cost, it.total]
+      );
+      await client.query('UPDATE products SET qty = qty + $1, cost = $2 WHERE id = $3', [it.qty, it.cost, it.product_id]);
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'purchase',$3,'شراء',$4)`,
+        [it.product_id, it.qty, number, req.user.id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ purchase: purchase.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+/* ---------------- sales / POS ---------------- */
+
+app.get('/api/sales', requireCap('sales.read'), wrap(async (req, res) => {
+  const params = [];
+  const where = [];
+  if (req.query.from) { params.push(req.query.from); where.push(`s.created_at >= $${params.length}`); }
+  if (req.query.to) { params.push(req.query.to); where.push(`s.created_at <= $${params.length}`); }
+  if (req.query.q) {
+    params.push(`%${String(req.query.q).toLowerCase()}%`);
+    where.push(`(lower(s.number) LIKE $${params.length} OR lower(coalesce(c.name,'')) LIKE $${params.length})`);
+  }
+  const { rows } = await db.pool.query(
+    `SELECT s.*, c.name AS customer_name, u.name AS user_name,
+       (SELECT count(*)::int FROM sale_items si WHERE si.sale_id = s.id) AS items_count
+     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN users u ON u.id = s.user_id
+     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     ORDER BY s.id DESC LIMIT 200`,
+    params
+  );
+  res.json({ sales: rows });
+}));
+
+app.get('/api/sales/:id', requireCap('sales.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT s.*, c.name AS customer_name, c.phone AS customer_phone, u.name AS user_name
+     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN users u ON u.id = s.user_id WHERE s.id = $1`,
+    [req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  const items = await db.pool.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [req.params.id]);
+  res.json({ sale: rows[0], items: items.rows });
+}));
+
+app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
+  const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
+  if (!rawItems.length) return res.status(400).json({ error: 'items_required' });
+  const settings = await db.getSettings();
+  const taxRate = num(settings.tax_rate);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const prepared = [];
+    for (const it of rawItems) {
+      const qty = num(it.qty);
+      if (qty <= 0) continue;
+      const { rows } = await client.query('SELECT id, name, price, cost, qty FROM products WHERE id = $1 FOR UPDATE', [num(it.product_id)]);
+      const p = rows[0];
+      if (!p) throw Object.assign(new Error('product_not_found'), { status: 400 });
+      if (p.qty < qty) throw Object.assign(new Error('insufficient_stock'), { status: 400, detail: p.name });
+      const price = it.price !== undefined && it.price !== null && it.price !== '' ? num(it.price, p.price) : p.price;
+      prepared.push({ product_id: p.id, name: p.name, qty, price, cost: p.cost, total: round2(price * qty) });
+    }
+    if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
+    const subtotal = round2(prepared.reduce((s, it) => s + it.total, 0));
+    const discount = Math.min(num(req.body.discount, 0), subtotal);
+    const tax = round2((subtotal - discount) * taxRate / 100);
+    const total = round2(subtotal - discount + tax);
+    const method = ['cash', 'card', 'credit'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
+    const paid = req.body.paid === undefined || req.body.paid === '' ? total : num(req.body.paid, total);
+    const customerId = req.body.customer_id ? num(req.body.customer_id) : null;
+    if (method === 'credit' && !customerId) throw Object.assign(new Error('customer_required_for_credit'), { status: 400 });
+    const change = method === 'cash' ? Math.max(0, round2(paid - total)) : 0;
+    const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
+    const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    const sale = await client.query(
+      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11) RETURNING *`,
+      [number, customerId, req.user.id, subtotal, discount, tax, total, paid, change, method, req.body.note || null]
+    );
+    for (const it of prepared) {
+      await client.query(
+        'INSERT INTO sale_items (sale_id, product_id, name, qty, price, cost, total) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [sale.rows[0].id, it.product_id, it.name, it.qty, it.price, it.cost, it.total]
+      );
+      await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'sale',$3,'بيع',$4)`,
+        [it.product_id, -it.qty, number, req.user.id]
+      );
+    }
+    if (method === 'credit' && customerId) {
+      await client.query('UPDATE customers SET balance = balance + $1 WHERE id = $2', [round2(total - paid), customerId]);
+    }
+    await client.query('COMMIT');
+    const items = await db.pool.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [sale.rows[0].id]);
+    res.json({ sale: sale.rows[0], items: items.rows });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM sales WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const sale = rows[0];
+    if (!sale) throw Object.assign(new Error('not_found'), { status: 404 });
+    if (sale.status === 'void') throw Object.assign(new Error('already_void'), { status: 400 });
+    const items = await client.query('SELECT * FROM sale_items WHERE sale_id = $1', [sale.id]);
+    for (const it of items.rows) {
+      if (!it.product_id) continue;
+      await client.query('UPDATE products SET qty = qty + $1 WHERE id = $2', [it.qty, it.product_id]);
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'return',$3,'إلغاء فاتورة',$4)`,
+        [it.product_id, it.qty, sale.number, req.user.id]
+      );
+    }
+    if (sale.payment_method === 'credit' && sale.customer_id) {
+      await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [round2(sale.total - sale.paid), sale.customer_id]);
+    }
+    await client.query(`UPDATE sales SET status = 'void', note = coalesce(note,'') || ' [void]' WHERE id = $1`, [sale.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+/* ---------------- reports ---------------- */
+
+app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, res) => {
+  const days = Math.min(Math.max(num(req.query.days, 30), 1), 365);
+  const q = (sql, params = []) => db.pool.query(sql, params).then((r) => r.rows);
+
+  const [totals] = await q(
+    `SELECT
+       coalesce(sum(total) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0) AS today,
+       coalesce(count(*) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'), 0) AS today_count,
+       coalesce(sum(total) FILTER (WHERE created_at >= now() - interval '7 days'), 0) AS week,
+       coalesce(sum(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS period,
+       coalesce(count(*) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS period_count,
+       coalesce(avg(total) FILTER (WHERE created_at >= now() - ($1 || ' days')::interval), 0) AS avg_ticket
+     FROM sales WHERE status = 'completed'`,
+    [days]
+  );
+
+  const series = await q(
+    `SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS day,
+            round(sum(total)::numeric, 2) AS total, count(*)::int AS count
+     FROM sales WHERE status = 'completed' AND created_at >= now() - ($1 || ' days')::interval
+     GROUP BY 1 ORDER BY 1`,
+    [days]
+  );
+
+  const topProducts = await q(
+    `SELECT si.name, sum(si.qty)::float8 AS qty, round(sum(si.total)::numeric, 2) AS total
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval
+     GROUP BY si.name ORDER BY total DESC LIMIT 8`,
+    [days]
+  );
+
+  const payments = await q(
+    `SELECT payment_method, round(sum(total)::numeric, 2) AS total, count(*)::int AS count
+     FROM sales WHERE status = 'completed' AND created_at >= now() - ($1 || ' days')::interval
+     GROUP BY payment_method ORDER BY total DESC`,
+    [days]
+  );
+
+  const [profit] = await q(
+    `SELECT round(coalesce(sum((si.price - si.cost) * si.qty), 0)::numeric, 2) AS gross_profit,
+            round(coalesce(sum(si.cost * si.qty), 0)::numeric, 2) AS cost_of_goods
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval`,
+    [days]
+  );
+
+  const [stock] = await q(
+    `SELECT coalesce(sum(qty * cost), 0)::float8 AS stock_value,
+            coalesce(sum(qty), 0)::float8 AS stock_units,
+            count(*) FILTER (WHERE qty <= reorder)::int AS low_stock_count,
+            count(*)::int AS products_count
+     FROM products WHERE active = true`
+  );
+
+  const lowStock = await q(
+    `SELECT id, name, name_en, qty, reorder, unit FROM products WHERE active = true AND qty <= reorder ORDER BY qty ASC LIMIT 10`
+  );
+
+  const cashiers = await q(
+    `SELECT coalesce(u.name, '—') AS name, round(sum(s.total)::numeric, 2) AS total, count(*)::int AS count
+     FROM sales s LEFT JOIN users u ON u.id = s.user_id
+     WHERE s.status = 'completed' AND s.created_at >= now() - ($1 || ' days')::interval
+     GROUP BY 1 ORDER BY total DESC LIMIT 6`,
+    [days]
+  );
+
+  const [counts] = await q(
+    `SELECT (SELECT count(*)::int FROM customers) AS customers,
+            (SELECT count(*)::int FROM suppliers) AS suppliers,
+            (SELECT round(coalesce(sum(total),0)::numeric,2) FROM purchases WHERE created_at >= now() - ($1 || ' days')::interval) AS purchases_total`,
+    [days]
+  );
+
+  const recent = await q(
+    `SELECT s.id, s.number, s.total, s.payment_method, s.created_at, c.name AS customer_name
+     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
+     WHERE s.status = 'completed' ORDER BY s.id DESC LIMIT 6`
+  );
+
+  res.json({
+    days,
+    totals: {
+      today: num(totals.today),
+      todayCount: num(totals.today_count),
+      week: num(totals.week),
+      period: num(totals.period),
+      periodCount: num(totals.period_count),
+      avgTicket: num(totals.avg_ticket)
+    },
+    series,
+    topProducts,
+    payments,
+    profit: { gross: num(profit.gross_profit), cogs: num(profit.cost_of_goods) },
+    stock: {
+      value: num(stock.stock_value),
+      units: num(stock.stock_units),
+      lowCount: num(stock.low_stock_count),
+      products: num(stock.products_count)
+    },
+    lowStock,
+    cashiers,
+    counts: { customers: num(counts.customers), suppliers: num(counts.suppliers), purchasesTotal: num(counts.purchases_total) },
+    recent
+  });
+}));
+
+/* ---------------- users ---------------- */
+
+app.get('/api/users', requireCap('users.manage'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query('SELECT id, name, email, role, active, created_at FROM users ORDER BY id');
+  res.json({ users: rows });
+}));
+
+app.post('/api/users', requireCap('users.manage'), wrap(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const role = ['admin', 'manager', 'cashier', 'viewer'].includes(req.body.role) ? req.body.role : 'cashier';
+  if (!name || !email || password.length < 6) return res.status(400).json({ error: 'invalid_fields' });
+  const exists = await db.pool.query('SELECT id FROM users WHERE lower(email) = $1', [email]);
+  if (exists.rows[0]) return res.status(400).json({ error: 'email_taken' });
+  const { rows } = await db.pool.query(
+    'INSERT INTO users (name, email, pass_hash, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role, active',
+    [name, email, hashPassword(password), role]
+  );
+  res.json({ user: rows[0] });
+}));
+
+app.put('/api/users/:id', requireCap('users.manage'), wrap(async (req, res) => {
+  const id = num(req.params.id);
+  const fields = [];
+  const params = [];
+  if (req.body.name) { params.push(String(req.body.name).trim()); fields.push(`name = $${params.length}`); }
+  if (req.body.role && ['admin', 'manager', 'cashier', 'viewer'].includes(req.body.role)) { params.push(req.body.role); fields.push(`role = $${params.length}`); }
+  if (req.body.active !== undefined) { params.push(Boolean(req.body.active)); fields.push(`active = $${params.length}`); }
+  if (req.body.password) {
+    if (String(req.body.password).length < 6) return res.status(400).json({ error: 'password_too_short' });
+    params.push(hashPassword(String(req.body.password)));
+    fields.push(`pass_hash = $${params.length}`);
+  }
+  if (!fields.length) return res.status(400).json({ error: 'nothing_to_update' });
+  params.push(id);
+  const { rows } = await db.pool.query(
+    `UPDATE users SET ${fields.join(', ')} WHERE id = $${params.length} RETURNING id, name, email, role, active`,
+    params
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ user: rows[0] });
+}));
+
+app.delete('/api/users/:id', requireCap('users.manage'), wrap(async (req, res) => {
+  if (num(req.params.id) === req.user.id) return res.status(400).json({ error: 'cannot_delete_self' });
+  await db.pool.query('UPDATE users SET active = false WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/* ---------------- public leads ---------------- */
+
+app.post('/api/leads', wrap(async (req, res) => {
+  const name = String(req.body.name || '').slice(0, 120);
+  const phone = String(req.body.phone || '').slice(0, 40);
+  if (!name || !phone) return res.status(400).json({ error: 'missing_fields' });
+  await db.pool.query(
+    'INSERT INTO leads (name, phone, email, business, message) VALUES ($1,$2,$3,$4,$5)',
+    [name, phone, String(req.body.email || '').slice(0, 120), String(req.body.business || '').slice(0, 120), String(req.body.message || '').slice(0, 2000)]
+  );
+  res.json({ ok: true });
+}));
+
+/* ---------------- marketing site + app shell ---------------- */
+
+app.get('/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
+
+app.get('/', wrap(async (req, res) => {
+  const cookies = parseCookies(req);
+  const lang = cookies.lang === 'en' ? 'en' : cookies.lang === 'ar' ? 'ar' : (req.headers['accept-language'] || '').toLowerCase().startsWith('en') ? 'en' : 'ar';
+  res.redirect(`/${lang}`);
+}));
+
+app.get('/:lang(ar|en)', wrap(async (req, res) => {
+  const lang = req.params.lang;
+  const settings = await db.getSettings();
+  res.append('Set-Cookie', `lang=${lang}; Path=/; SameSite=Lax; Max-Age=31536000`);
+  res.type('html').send(site.page(lang, settings));
+}));
+
+app.get(['/app', '/app/*'], (req, res) => {
+  res.type('html').sendFile(path.join(__dirname, 'public', 'app.html'));
+});
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
+
+app.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error('[error]', err);
+  res.status(status).json({ error: err.message || 'server_error', detail: err.detail });
+});
+
+const PORT = process.env.PORT || 3000;
+const boot = async (attempt = 0) => {
+  try {
+    await db.init();
+    app.listen(PORT, () => console.log(`listening on ${PORT}`));
+  } catch (err) {
+    console.error('db init failed', err.message);
+    if (attempt < 10) setTimeout(() => boot(attempt + 1), 3000);
+    else app.listen(PORT, () => console.log(`listening without db on ${PORT}`));
+  }
+};
+boot();

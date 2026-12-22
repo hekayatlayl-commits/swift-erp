@@ -1,0 +1,1031 @@
+/* Swift ERP app shell + SPA */
+(function () {
+  'use strict';
+
+  const L = {
+    ar: {
+      app: 'التطبيق', dashboard: 'لوحة التحكم', pos: 'نقطة البيع', products: 'المنتجات', inventory: 'المخزون',
+      purchases: 'المشتريات', sales: 'المبيعات', customers: 'العملاء', suppliers: 'الموردون', reports: 'التقارير',
+      users: 'المستخدمون', settings: 'الإعدادات', logout: 'خروج', search: 'بحث', add: 'إضافة', save: 'حفظ',
+      cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', close: 'إغلاق', name: 'الاسم', nameEn: 'الاسم بالإنجليزية',
+      sku: 'الكود', barcode: 'الباركود', category: 'التصنيف', unit: 'الوحدة', cost: 'التكلفة', price: 'السعر',
+      qty: 'الكمية', reorder: 'حد الطلب', stock: 'المخزون', actions: 'إجراءات', phone: 'الموبايل', email: 'الإيميل',
+      address: 'العنوان', total: 'الإجمالي', subtotal: 'قبل الضريبة', tax: 'الضريبة', discount: 'خصم', paid: 'المدفوع',
+      change: 'الباقي', date: 'التاريخ', invoice: 'فاتورة', cashier: 'الكاشير', payment: 'الدفع', cash: 'نقدي',
+      card: 'بطاقة', credit: 'آجل', status: 'الحالة', completed: 'مكتملة', void: 'ملغاة', items: 'الأصناف',
+      today: 'اليوم', week: 'آخر 7 أيام', period: 'الفترة', avgTicket: 'متوسط الفاتورة', salesCount: 'عدد الفواتير',
+      grossProfit: 'الربح الإجمالي', stockValue: 'قيمة المخزون', lowStock: 'أصناف تحت حد الطلب', productsCount: 'عدد المنتجات',
+      topProducts: 'أفضل الأصناف', byPayment: 'حسب طريقة الدفع', byCashier: 'أداء الكاشيرين', recentSales: 'أحدث الفواتير',
+      noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
+      clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
+      role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
+      brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
+      saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
+      newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
+      adjust: 'تسوية مخزون', delta: 'الفرق (+/-)', note: 'ملاحظات', movements: 'حركات المخزون', type: 'النوع',
+      login: 'تسجيل الدخول', loginSub: 'سجل دخولك عشان تكمل شغلك', loginBtn: 'دخول', demo: 'حساب تجريبي',
+      badLogin: 'الإيميل أو كلمة المرور غير صحيحة', welcome: 'أهلاً', quickActions: 'اختصارات',
+      days: 'أيام', last30: 'آخر 30 يوم', last7: 'آخر 7 أيام', all: 'الكل', filter: 'تصفية', from: 'من', to: 'إلى',
+      stockIn: 'دخول', stockOut: 'خروج', sale: 'بيع', purchase: 'شراء', opening: 'رصيد افتتاحي', manual: 'يدوي', return: 'مرتجع',
+      noPermission: 'مش عندك صلاحية لهذا الجزء', low: 'قرب يخلص', ok: 'متاح', out: 'خلص',
+      invoiceNo: 'رقم الفاتورة', customerName: 'اسم العميل', creditNeedsCustomer: 'البيع الآجل يحتاج عميل',
+      insufficient: 'الكمية غير متاحة في المخزون', added: 'تم', updated: 'تم التحديث', deleted: 'تم الحذف',
+      confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة'
+    },
+    en: {
+      app: 'App', dashboard: 'Dashboard', pos: 'Point of sale', products: 'Products', inventory: 'Inventory',
+      purchases: 'Purchases', sales: 'Sales', customers: 'Customers', suppliers: 'Suppliers', reports: 'Reports',
+      users: 'Users', settings: 'Settings', logout: 'Log out', search: 'Search', add: 'Add', save: 'Save',
+      cancel: 'Cancel', delete: 'Delete', edit: 'Edit', close: 'Close', name: 'Name', nameEn: 'English name',
+      sku: 'SKU', barcode: 'Barcode', category: 'Category', unit: 'Unit', cost: 'Cost', price: 'Price',
+      qty: 'Qty', reorder: 'Reorder level', stock: 'Stock', actions: 'Actions', phone: 'Phone', email: 'Email',
+      address: 'Address', total: 'Total', subtotal: 'Subtotal', tax: 'Tax', discount: 'Discount', paid: 'Paid',
+      change: 'Change', date: 'Date', invoice: 'Invoice', cashier: 'Cashier', payment: 'Payment', cash: 'Cash',
+      card: 'Card', credit: 'Credit', status: 'Status', completed: 'Completed', void: 'Voided', items: 'Items',
+      today: 'Today', week: 'Last 7 days', period: 'Period', avgTicket: 'Average ticket', salesCount: 'Invoices',
+      grossProfit: 'Gross profit', stockValue: 'Stock value', lowStock: 'Below reorder', productsCount: 'Products',
+      topProducts: 'Top products', byPayment: 'By payment method', byCashier: 'Cashier performance', recentSales: 'Recent invoices',
+      noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
+      clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
+      role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
+      brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
+      saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
+      newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
+      adjust: 'Stock adjustment', delta: 'Change (+/-)', note: 'Notes', movements: 'Stock movements', type: 'Type',
+      login: 'Sign in', loginSub: 'Sign in to continue your work', loginBtn: 'Sign in', demo: 'Demo account',
+      badLogin: 'Wrong email or password', welcome: 'Welcome', quickActions: 'Quick actions',
+      days: 'days', last30: 'Last 30 days', last7: 'Last 7 days', all: 'All', filter: 'Filter', from: 'From', to: 'To',
+      stockIn: 'In', stockOut: 'Out', sale: 'Sale', purchase: 'Purchase', opening: 'Opening', manual: 'Manual', return: 'Return',
+      noPermission: 'You do not have access to this part', low: 'Low', ok: 'In stock', out: 'Out',
+      invoiceNo: 'Invoice #', customerName: 'Customer name', creditNeedsCustomer: 'Credit sales need a customer',
+      insufficient: 'Not enough stock for this quantity', added: 'Added', updated: 'Updated', deleted: 'Deleted',
+      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart'
+    }
+  };
+
+  const state = { user: null, cfg: null, lang: localStorage.getItem('sw_lang') || 'ar', theme: localStorage.getItem('sw_theme') || 'light', cache: {} };
+
+  const t = (k) => (L[state.lang] && L[state.lang][k]) || k;
+  const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => {
+    const v = Number(n || 0);
+    return v.toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  const cur = () => (state.cfg && state.cfg.currencySymbol) || 'EGP';
+  const fmtDate = (d) => new Date(d).toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtDay = (d) => new Date(d).toLocaleDateString(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: '2-digit' });
+
+  const root = document.documentElement;
+  const appEl = document.getElementById('app');
+  const bootEl = document.getElementById('boot');
+
+  function applyTheme() {
+    root.setAttribute('data-theme', state.theme);
+    root.setAttribute('lang', state.lang);
+    root.setAttribute('dir', state.lang === 'ar' ? 'rtl' : 'ltr');
+    document.title = (state.cfg && state.cfg.brand ? state.cfg.brand : 'ERP') + ' · ' + t('app');
+  }
+
+  function toast(msg, isErr) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast' + (isErr ? ' err' : '');
+    el.hidden = false;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  function openModal(html) {
+    const m = document.getElementById('modal');
+    document.getElementById('modalBox').innerHTML = html;
+    m.hidden = false;
+    m.onclick = (ev) => { if (ev.target === m) closeModal(); };
+  }
+  function closeModal() { document.getElementById('modal').hidden = true; }
+
+  async function api(path, opts) {
+    const res = await fetch(path, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+      body: opts && opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (res.status === 401) { state.user = null; renderLogin(); throw new Error('unauthorized'); }
+    let data = null;
+    try { data = await res.json(); } catch (err) { data = null; }
+    if (!res.ok) {
+      const code = (data && data.error) || 'error';
+      throw Object.assign(new Error(code), { code, data });
+    }
+    return data || {};
+  }
+
+  function errMsg(err) {
+    const map = { insufficient_stock: t('insufficient'), customer_required_for_credit: t('creditNeedsCustomer'), email_taken: 'Email already used', invalid_fields: 'Invalid fields', forbidden: t('noPermission') };
+    return map[err.code] || err.message || 'Error';
+  }
+
+  /* ---------- login ---------- */
+  function renderLogin() {
+    applyTheme();
+    appEl.hidden = false;
+    bootEl.hidden = true;
+    const brand = (state.cfg && state.cfg.brand) || 'ERP';
+    appEl.innerHTML = `
+      <div class="auth-top">
+        <button class="chip-btn" id="langBtn">${t('language')}</button>
+        <button class="chip-btn" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
+      </div>
+      <div class="auth">
+        <div class="auth-card">
+          <div class="auth-brand"><span class="mark">${e(brand.slice(0, 1))}</span>${e(brand)}</div>
+          <h1>${t('login')}</h1>
+          <p class="sub">${t('loginSub')}</p>
+          <form id="loginForm">
+            <div class="field"><label>${t('email')}</label><input name="email" type="email" autocomplete="username" required></div>
+            <div class="field"><label>${t('password')}</label><input name="password" type="password" autocomplete="current-password" required></div>
+            <button class="btn primary full" type="submit">${t('loginBtn')}</button>
+            <p class="form-msg" id="loginMsg" style="color:var(--red);font-size:13px;min-height:18px;margin:10px 0 0"></p>
+          </form>
+          <div class="hint">${t('demo')}: <code>admin@swift.app</code> / <code>admin1234</code><br><code>cashier@swift.app</code> / <code>cashier1234</code></div>
+        </div>
+      </div>`;
+    document.getElementById('langBtn').onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); renderLogin(); };
+    document.getElementById('themeBtn').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('sw_theme', state.theme); applyTheme(); renderLogin(); };
+    document.getElementById('loginForm').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      const msg = document.getElementById('loginMsg');
+      msg.textContent = '';
+      try {
+        const out = await api('/api/auth/login', { method: 'POST', body: { email: fd.get('email'), password: fd.get('password') } });
+        state.user = out.user;
+        await boot();
+      } catch (err) {
+        msg.textContent = t('badLogin');
+      }
+    };
+  }
+
+  /* ---------- shell ---------- */
+  const NAV = [
+    { key: 'dashboard', path: '/app', icon: 'ti-layout-dashboard', cap: 'reports.read' },
+    { key: 'pos', path: '/app/pos', icon: 'ti-device-desktop', cap: 'pos.use' },
+    { key: 'sales', path: '/app/sales', icon: 'ti-receipt', cap: 'sales.read' },
+    { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read' },
+    { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read' },
+    { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read' },
+    { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read' },
+    { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read' },
+    { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read' },
+    { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage' },
+    { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage' }
+  ];
+
+  const CAPS = {
+    admin: ['*'],
+    manager: ['products.read','products.write','inventory.read','inventory.write','purchases.read','purchases.write','sales.read','sales.write','pos.use','customers.read','customers.write','suppliers.read','suppliers.write','reports.read'],
+    cashier: ['products.read','pos.use','sales.read','sales.write','customers.read','customers.write','inventory.read','reports.read'],
+    viewer: ['products.read','inventory.read','sales.read','purchases.read','customers.read','suppliers.read','reports.read']
+  };
+  const can = (cap) => {
+    const list = CAPS[state.user && state.user.role] || [];
+    return list.includes('*') || list.includes(cap);
+  };
+
+  function shell(activeKey, title, body) {
+    const brand = (state.cfg && state.cfg.brand) || 'ERP';
+    const initials = (state.user && state.user.name || '?').slice(0, 1).toUpperCase();
+    const nav = NAV.filter((n) => can(n.cap)).map((n) => `
+      <a href="${n.path}" data-nav class="${n.key === activeKey ? 'active' : ''}"><i class="ti ${n.icon}"></i>${t(n.key)}</a>`).join('');
+    return `
+      <div class="shell">
+        <aside class="side" id="side">
+          <div class="side-brand"><span class="mark">${e(brand.slice(0, 1))}</span>${e(brand)}</div>
+          <nav>${nav}</nav>
+          <div class="side-foot">${e(state.user ? state.user.email : '')}<br>${e((state.cfg && state.cfg.currency) || '')} · ${t('taxRate')} ${state.cfg ? state.cfg.taxRate : 0}%</div>
+        </aside>
+        <div class="main">
+          <div class="top">
+            <button class="icon" id="menuBtn"><i class="ti ti-menu-2"></i></button>
+            <h1>${e(title)}</h1>
+            <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
+            <button class="icon" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
+            <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
+            <div class="who"><span class="avatar">${e(initials)}</span><span>${e(state.user ? state.user.name : '')}</span></div>
+            <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
+          </div>
+          <div class="content" id="content">${body}</div>
+        </div>
+      </div>`;
+  }
+
+  function bindShell() {
+    const side = document.getElementById('side');
+    const mb = document.getElementById('menuBtn');
+    if (mb) mb.onclick = () => side.classList.toggle('open');
+    document.querySelectorAll('[data-nav]').forEach((a) => {
+      a.onclick = (ev) => { ev.preventDefault(); navigate(a.getAttribute('href')); side.classList.remove('open'); };
+    });
+    const lb = document.getElementById('langBtn');
+    if (lb) lb.onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); render(); };
+    const tb = document.getElementById('themeBtn');
+    if (tb) tb.onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('sw_theme', state.theme); applyTheme(); render(); };
+    const ob = document.getElementById('logoutBtn');
+    if (ob) ob.onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); state.user = null; renderLogin(); };
+  }
+
+  function navigate(path) {
+    if (location.pathname === path) { render(); return; }
+    history.pushState({}, '', path);
+    render();
+  }
+  window.addEventListener('popstate', () => render());
+
+  window.SW = { state, t, e, money, cur, fmtDate, fmtDay, api, toast, openModal, closeModal, shell, bindShell, can, navigate, errMsg };
+
+  const { state: S } = { state };
+  const esc = e;
+
+  function statCard(label, value, sub, cls) {
+    return `<div class="stat ${cls || ''}"><div class="lbl">${esc(label)}</div><div class="val">${value}${sub ? ` <small>${esc(sub)}</small>` : ''}</div></div>`;
+  }
+
+  function chart(series) {
+    if (!series.length) return `<div class="empty">${t('noData')}</div>`;
+    const max = Math.max.apply(null, series.map((s) => Number(s.total) || 0)) || 1;
+    return `<div class="chart">${series.map((s) => {
+      const h = Math.max(3, Math.round((Number(s.total) / max) * 130));
+      return `<div class="bar" style="height:${h}px" title="${esc(s.day)}: ${money(s.total)}"><span>${esc(fmtDay(s.day))}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  function barList(rows, labelKey, valueKey, fmt) {
+    if (!rows.length) return `<div class="empty">${t('noData')}</div>`;
+    const max = Math.max.apply(null, rows.map((r) => Number(r[valueKey]) || 0)) || 1;
+    return `<div class="bar-list">${rows.map((r) => `
+      <div class="bar-row"><span>${esc(r[labelKey])}</span><span class="num">${fmt ? fmt(r[valueKey]) : esc(r[valueKey])}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round((Number(r[valueKey]) / max) * 100)}%"></div></div></div>`).join('')}</div>`;
+  }
+
+  /* ---------- dashboard ---------- */
+  async function viewDashboard() {
+    const d = await api('/api/reports/overview?days=30');
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('today'), money(d.totals.today), cur())}
+        ${statCard(t('last30'), money(d.totals.period), cur())}
+        ${statCard(t('salesCount'), d.totals.periodCount, '')}
+        ${statCard(t('grossProfit'), money(d.profit.gross), cur(), 'ok')}
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-chart-bar"></i>${t('last30')}</h3>${chart(d.series)}</div>
+        <div class="card"><h3><i class="ti ti-trending-up"></i>${t('topProducts')}</h3>${barList(d.topProducts, 'name', 'total', (v) => money(v) + ' ' + cur())}</div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h3><i class="ti ti-alert-triangle"></i>${t('lowStock')}</h3>
+          ${d.lowStock.length ? `<div class="tbl-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('stock')}</th><th>${t('reorder')}</th></tr></thead><tbody>
+            ${d.lowStock.map((p) => `<tr><td>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</td><td class="num"><span class="tag warn">${esc(p.qty)}</span></td><td class="num">${esc(p.reorder)}</td></tr>`).join('')}
+          </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}
+        </div>
+        <div class="card">
+          <h3><i class="ti ti-receipt"></i>${t('recentSales')}</h3>
+          ${d.recent.length ? `<div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('date')}</th></tr></thead><tbody>
+            ${d.recent.map((s) => `<tr><td class="num">${esc(s.number)}</td><td>${esc(s.customer_name || t('walkIn'))}</td><td class="num">${money(s.total)}</td><td class="muted">${fmtDate(s.created_at)}</td></tr>`).join('')}
+          </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}
+        </div>
+      </div>
+      <div class="grid g4">
+        ${statCard(t('stockValue'), money(d.stock.value), cur())}
+        ${statCard(t('productsCount'), d.stock.products, '')}
+        ${statCard(t('customers'), d.counts.customers, '')}
+        ${statCard(t('lowStock'), d.stock.lowCount, '', d.stock.lowCount ? 'warn' : '')}
+      </div>`;
+    return { title: t('dashboard'), html };
+  }
+
+  /* ---------- products ---------- */
+  async function loadCategories() {
+    if (!S.cache.categories) S.cache.categories = (await api('/api/categories')).categories;
+    return S.cache.categories;
+  }
+
+  function productForm(p, categories) {
+    const v = p || {};
+    return `
+      <h2>${v.id ? t('edit') : t('add')} · ${t('products')}</h2>
+      <form id="prodForm" class="grid g2">
+        <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(v.name || '')}"></div>
+        <div class="field"><label>${t('nameEn')}</label><input name="name_en" value="${esc(v.name_en || '')}"></div>
+        <div class="field"><label>${t('sku')}</label><input name="sku" value="${esc(v.sku || '')}"></div>
+        <div class="field"><label>${t('barcode')}</label><input name="barcode" value="${esc(v.barcode || '')}"></div>
+        <div class="field"><label>${t('category')}</label><select name="category_id">
+          <option value="">—</option>
+          ${categories.map((c) => `<option value="${c.id}" ${Number(v.category_id) === c.id ? 'selected' : ''}>${esc(S.lang === 'en' && c.name_en ? c.name_en : c.name)}</option>`).join('')}
+        </select></div>
+        <div class="field"><label>${t('unit')}</label><input name="unit" value="${esc(v.unit || 'pc')}"></div>
+        <div class="field"><label>${t('price')}</label><input name="price" type="number" step="0.01" min="0" value="${esc(v.price != null ? v.price : 0)}"></div>
+        <div class="field"><label>${t('cost')}</label><input name="cost" type="number" step="0.01" min="0" value="${esc(v.cost != null ? v.cost : 0)}"></div>
+        ${v.id ? '' : `<div class="field"><label>${t('qty')}</label><input name="qty" type="number" step="0.001" value="0"></div>`}
+        <div class="field"><label>${t('reorder')}</label><input name="reorder" type="number" step="0.001" value="${esc(v.reorder != null ? v.reorder : 0)}"></div>
+        <div class="row end" style="grid-column:1/-1">
+          <button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button>
+          <button type="submit" class="btn primary">${t('save')}</button>
+        </div>
+      </form>`;
+  }
+
+  async function viewProducts() {
+    const categories = await loadCategories();
+    const products = (await api('/api/products')).products;
+    const rows = products.map((p) => {
+      const qty = Number(p.qty);
+      const cls = qty <= 0 ? 'red' : qty <= Number(p.reorder) ? 'warn' : 'ok';
+      return `<tr>
+        <td><strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong><div class="muted">${esc(p.sku || '')}</div></td>
+        <td>${esc(p.category_name || '—')}</td>
+        <td class="num">${money(p.price)}</td>
+        <td class="num">${money(p.cost)}</td>
+        <td class="num"><span class="tag ${cls}">${esc(qty)}</span></td>
+        <td class="row end">
+          ${can('products.write') ? `<button class="btn sm ghost" data-edit="${p.id}"><i class="ti ti-pencil"></i></button>` : ''}
+          ${can('inventory.write') ? `<button class="btn sm ghost" data-adjust="${p.id}"><i class="ti ti-adjustments"></i></button>` : ''}
+          ${can('products.write') ? `<button class="btn sm danger" data-del="${p.id}"><i class="ti ti-trash"></i></button>` : ''}
+        </td></tr>`;
+    }).join('');
+    const html = `
+      <div class="row">
+        <div class="search"><i class="ti ti-search"></i><input id="prodSearch" placeholder="${t('search')}" value=""></div>
+        ${can('products.write') ? `<button class="btn primary" id="addProd"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('category')}</th><th>${t('price')}</th><th>${t('cost')}</th><th>${t('stock')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const bind = () => {
+      const byId = (id) => products.find((p) => p.id === Number(id));
+      const search = document.getElementById('prodSearch');
+      if (search) search.oninput = () => {
+        const q = search.value.toLowerCase();
+        document.querySelectorAll('tbody tr').forEach((tr) => {
+          tr.hidden = q && !tr.textContent.toLowerCase().includes(q);
+        });
+      };
+      const add = document.getElementById('addProd');
+      if (add) add.onclick = () => {
+        openModal(productForm(null, categories));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('prodForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const data = Object.fromEntries(new FormData(ev.target).entries());
+          try { await api('/api/products', { method: 'POST', body: data }); closeModal(); toast(t('added')); S.cache.categories = null; render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-edit'));
+          openModal(productForm(p, categories));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('prodForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            const data = Object.fromEntries(new FormData(ev.target).entries());
+            try { await api('/api/products/' + p.id, { method: 'PUT', body: data }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-adjust]').forEach((b) => {
+        b.onclick = () => {
+          const p = byId(b.getAttribute('data-adjust'));
+          openModal(`<h2>${t('adjust')} · ${esc(p.name)}</h2>
+            <form id="adjForm">
+              <div class="field"><label>${t('delta')}</label><input name="delta" type="number" step="0.001" required autofocus></div>
+              <div class="field"><label>${t('note')}</label><input name="note"></div>
+              <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+            </form>`);
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('adjForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            const data = Object.fromEntries(new FormData(ev.target).entries());
+            try { await api('/api/products/' + p.id + '/adjust', { method: 'POST', body: data }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/products/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('products'), html, bind };
+  }
+
+  /* ---------- inventory ---------- */
+  async function viewInventory() {
+    const [ov, mv] = await Promise.all([api('/api/reports/overview?days=30'), api('/api/inventory/movements')]);
+    const typeLabel = (ty) => ({ sale: t('sale'), purchase: t('purchase'), opening: t('opening'), adjust: t('manual'), return: t('return') }[ty] || ty);
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('stockValue'), money(ov.stock.value), cur())}
+        ${statCard(t('stock'), Math.round(ov.stock.units), '')}
+        ${statCard(t('productsCount'), ov.stock.products, '')}
+        ${statCard(t('lowStock'), ov.stock.lowCount, '', ov.stock.lowCount ? 'warn' : 'ok')}
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-alert-triangle"></i>${t('lowStock')}</h3>
+          ${ov.lowStock.length ? `<div class="tbl-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('stock')}</th><th>${t('reorder')}</th></tr></thead><tbody>
+          ${ov.lowStock.map((p) => `<tr><td>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</td><td class="num"><span class="tag warn">${esc(p.qty)}</span></td><td class="num">${esc(p.reorder)}</td></tr>`).join('')}
+          </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}
+        </div>
+        <div class="card"><h3><i class="ti ti-arrows-exchange"></i>${t('movements')}</h3>
+          <div class="tbl-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('type')}</th><th>${t('delta')}</th><th>${t('date')}</th></tr></thead><tbody>
+          ${mv.movements.slice(0, 25).map((m) => `<tr><td>${esc(m.product_name || '—')}</td><td>${esc(typeLabel(m.type))}</td>
+            <td class="num"><span class="tag ${Number(m.delta) < 0 ? 'red' : 'ok'}">${Number(m.delta) > 0 ? '+' : ''}${esc(m.delta)}</span></td>
+            <td class="muted">${fmtDate(m.created_at)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}
+          </tbody></table></div>
+        </div>
+      </div>`;
+    return { title: t('inventory'), html };
+  }
+
+  /* ---------- purchases ---------- */
+  async function viewPurchases() {
+    const [list, sup, prods] = await Promise.all([api('/api/purchases'), api('/api/suppliers'), api('/api/products')]);
+    const rows = list.purchases.map((p) => `<tr>
+      <td class="num">${esc(p.number)}</td><td>${esc(p.supplier_name || '—')}</td>
+      <td class="num">${p.items_count}</td><td class="num">${money(p.total)}</td>
+      <td><span class="tag ok">${esc(p.status === 'received' ? t('receive') : p.status)}</span></td>
+      <td class="muted">${fmtDate(p.created_at)}</td></tr>`).join('');
+    const html = `
+      <div class="row">
+        <div class="spacer"></div>
+        ${can('purchases.write') ? `<button class="btn primary" id="newPurchase"><i class="ti ti-plus"></i>${t('newPurchase')}</button>` : ''}
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('invoiceNo')}</th><th>${t('supplier')}</th><th>${t('items')}</th><th>${t('total')}</th><th>${t('status')}</th><th>${t('date')}</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const bind = () => {
+      const btn = document.getElementById('newPurchase');
+      if (!btn) return;
+      btn.onclick = () => {
+        const lines = [{ id: Date.now() }];
+        const lineHtml = () => lines.map((l) => `
+          <div class="row" data-line="${l.id}" style="margin-bottom:8px">
+            <select data-p style="flex:2">${prods.products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+            <input data-q type="number" min="1" step="1" value="1" style="width:80px" title="${t('qty')}">
+            <input data-c type="number" min="0" step="0.01" placeholder="${t('cost')}" style="width:110px">
+            <button type="button" class="btn sm danger" data-rm><i class="ti ti-trash"></i></button>
+          </div>`).join('');
+        openModal(`<h2>${t('newPurchase')}</h2>
+          <form id="poForm">
+            <div class="field"><label>${t('supplier')}</label><select name="supplier_id">
+              ${sup.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+            <div id="lines">${lineHtml()}</div>
+            <button type="button" class="btn ghost sm" id="addLine"><i class="ti ti-plus"></i>${t('addItem')}</button>
+            <div class="field" style="margin-top:12px"><label>${t('paid')}</label><input name="paid" type="number" step="0.01" value="0"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+          </form>`);
+        const rerender = () => { document.getElementById('lines').innerHTML = lineHtml(); bindLines(); };
+        const bindLines = () => {
+          document.querySelectorAll('#lines [data-rm]').forEach((b) => {
+            b.onclick = () => { const row = b.closest('[data-line]'); const id = Number(row.getAttribute('data-line')); const i = lines.findIndex((x) => x.id === id); lines.splice(i, 1); if (!lines.length) lines.push({ id: Date.now() }); rerender(); };
+          });
+        };
+        bindLines();
+        document.getElementById('addLine').onclick = () => { lines.push({ id: Date.now() }); rerender(); };
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('poForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.target);
+          const items = [];
+          document.querySelectorAll('#lines [data-line]').forEach((row) => {
+            items.push({ product_id: row.querySelector('[data-p]').value, qty: row.querySelector('[data-q]').value, cost: row.querySelector('[data-c]').value || undefined });
+          });
+          try {
+            await api('/api/purchases', { method: 'POST', body: { supplier_id: fd.get('supplier_id'), paid: fd.get('paid'), items } });
+            closeModal(); toast(t('added')); render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+    };
+    return { title: t('purchases'), html, bind };
+  }
+
+  /* ---------- sales ---------- */
+  function receiptHtml(sale, items) {
+    const brand = (S.cfg && S.cfg.brand) || 'ERP';
+    return `<div class="receipt-paper" id="receiptPaper">
+      <h3>${esc(brand)}</h3>
+      <div class="rc-meta">${esc(sale.number)} · ${fmtDate(sale.created_at)}<br>${t('cashier')}: ${esc(sale.user_name || '—')} · ${esc(sale.customer_name || t('walkIn'))}</div>
+      <table><tbody>
+        ${items.map((it) => `<tr><td>${esc(it.name)}<div style="font-size:11px;color:#666">${esc(it.qty)} × ${money(it.price)}</div></td><td class="num" style="text-align:end">${money(it.total)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="rc-tot"><span>${t('subtotal')}</span><span>${money(sale.subtotal)}</span></div>
+      ${Number(sale.discount) ? `<div class="rc-tot"><span>${t('discount')}</span><span>-${money(sale.discount)}</span></div>` : ''}
+      <div class="rc-tot"><span>${t('tax')}</span><span>${money(sale.tax)}</span></div>
+      <div class="rc-tot rc-grand"><span>${t('total')}</span><span>${money(sale.total)} ${esc(cur())}</span></div>
+      <div class="rc-tot"><span>${t('paid')} (${esc(sale.payment_method)})</span><span>${money(sale.paid)}</span></div>
+      ${Number(sale.change_due) ? `<div class="rc-tot"><span>${t('change')}</span><span>${money(sale.change_due)}</span></div>` : ''}
+      <p style="text-align:center;font-size:11px;color:#666;margin-top:10px">${esc(S.lang === 'ar' ? 'شكرًا لتعاملكم معنا' : 'Thank you for your business')}</p>
+    </div>`;
+  }
+
+  function showReceipt(sale, items) {
+    openModal(`<h2>${t('invoice')} ${esc(sale.number)}</h2>${receiptHtml(sale, items)}
+      <div class="row end" style="margin-top:14px">
+        <button class="btn ghost" id="closeRc">${t('close')}</button>
+        <button class="btn primary" id="printRc"><i class="ti ti-printer"></i>${t('print')}</button>
+      </div>`);
+    document.getElementById('closeRc').onclick = closeModal;
+    document.getElementById('printRc').onclick = () => window.print();
+  }
+
+  async function viewSales() {
+    const list = await api('/api/sales');
+    const rows = list.sales.map((s) => `<tr>
+      <td class="num">${esc(s.number)}</td>
+      <td>${esc(s.customer_name || t('walkIn'))}</td>
+      <td class="num">${money(s.total)}</td>
+      <td><span class="tag ${s.status === 'void' ? 'red' : 'ok'}">${esc(s.status === 'void' ? t('void') : t('completed'))}</span></td>
+      <td><span class="tag">${esc(s.payment_method === 'cash' ? t('cash') : s.payment_method === 'card' ? t('card') : t('credit'))}</span></td>
+      <td class="muted">${fmtDate(s.created_at)}</td>
+      <td class="row end"><button class="btn sm ghost" data-view="${s.id}"><i class="ti ti-eye"></i></button></td>
+    </tr>`).join('');
+    const html = `
+      <div class="row"><div class="search"><i class="ti ti-search"></i><input id="saleSearch" placeholder="${t('search')}"></div></div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('invoiceNo')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('status')}</th><th>${t('payment')}</th><th>${t('date')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    const bind = () => {
+      const search = document.getElementById('saleSearch');
+      if (search) search.oninput = () => {
+        const q = search.value.toLowerCase();
+        document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); });
+      };
+      document.querySelectorAll('[data-view]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            const out = await api('/api/sales/' + b.getAttribute('data-view'));
+            showReceipt(out.sale, out.items);
+            if (can('sales.write') && out.sale.status !== 'void') {
+              const box = document.getElementById('modalBox');
+              const btn = document.createElement('button');
+              btn.className = 'btn danger';
+              btn.textContent = t('void');
+              btn.style.marginInlineEnd = '8px';
+              btn.onclick = async () => {
+                if (!confirm(t('confirmDelete'))) return;
+                try { await api('/api/sales/' + out.sale.id + '/void', { method: 'POST' }); closeModal(); toast(t('updated')); render(); }
+                catch (err) { toast(errMsg(err), true); }
+              };
+              box.querySelector('.row.end').prepend(btn);
+            }
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('sales'), html, bind };
+  }
+
+  /* ---------- POS ---------- */
+  async function viewPOS() {
+    const [prods, custs] = await Promise.all([api('/api/products'), api('/api/customers')]);
+    const cart = [];
+    const html = `
+      <div class="pos">
+        <div class="card">
+          <div class="row" style="margin-bottom:12px">
+            <div class="search"><i class="ti ti-search"></i><input id="posSearch" placeholder="${t('search')}"></div>
+            <input id="posBarcode" placeholder="${t('barcode')}" style="max-width:170px">
+          </div>
+          <div class="pos-grid" id="posGrid">
+            ${prods.products.map((p) => `<button class="prod-btn" data-add="${p.id}">
+              <strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong>
+              <span class="p">${money(p.price)} ${esc(cur())}</span>
+              <span class="q">${t('stock')}: ${esc(p.qty)}</span>
+            </button>`).join('') || `<div class="empty">${t('noData')}</div>`}
+          </div>
+        </div>
+        <div class="cart">
+          <h3 style="display:flex;align-items:center;gap:8px;font-size:15px"><i class="ti ti-shopping-cart" style="color:var(--orange)"></i>${t('cart') || t('checkout')}</h3>
+          <div id="cartLines"></div>
+          <div class="field" style="margin-top:10px"><label>${t('customer')}</label>
+            <select id="posCustomer"><option value="">${t('walkIn')}</option>
+              ${custs.customers.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row" style="gap:8px">
+            <div class="field" style="flex:1;margin:0"><label>${t('discount')}</label><input id="posDiscount" type="number" min="0" step="0.01" value="0"></div>
+            <div class="field" style="flex:1;margin:0"><label>${t('paid')}</label><input id="posPaid" type="number" min="0" step="0.01" placeholder=""></div>
+          </div>
+          <div class="totals" id="posTotals"></div>
+          <div class="pay-methods" id="payMethods">
+            <button data-method="cash" class="active">${t('cash')}</button>
+            <button data-method="card">${t('card')}</button>
+            <button data-method="credit">${t('credit')}</button>
+          </div>
+          <div class="row" style="margin-top:12px;gap:8px">
+            <button class="btn ghost" id="clearCart" style="flex:1">${t('clear')}</button>
+            <button class="btn primary" id="checkout" style="flex:2">${t('checkout')}</button>
+          </div>
+        </div>
+      </div>`;
+    let method = 'cash';
+
+    const bind = () => {
+      const grid = document.getElementById('posGrid');
+      const linesEl = document.getElementById('cartLines');
+      const totalsEl = document.getElementById('posTotals');
+      const taxRate = Number(S.cfg ? S.cfg.taxRate : 0);
+
+      const totals = () => {
+        const sub = cart.reduce((s, l) => s + l.price * l.qty, 0);
+        const disc = Math.min(Number(document.getElementById('posDiscount').value) || 0, sub);
+        const tax = (sub - disc) * taxRate / 100;
+        return { sub, disc, tax, total: sub - disc + tax };
+      };
+      const paint = () => {
+        linesEl.innerHTML = cart.length ? cart.map((l, i) => `
+          <div class="cart-line">
+            <span class="n">${esc(l.name)}</span>
+            <span class="qty"><button data-minus="${i}">−</button><b>${esc(l.qty)}</b><button data-plus="${i}">+</button></span>
+            <span class="m">${money(l.price)} × ${esc(l.qty)} = <b>${money(l.price * l.qty)}</b></span>
+          </div>`).join('') : `<div class="empty">${t('emptyCart')}<br><small>${t('addToCart')}</small></div>`;
+        const tt = totals();
+        totalsEl.innerHTML = `
+          <div class="line"><span>${t('subtotal')}</span><span class="num">${money(tt.sub)}</span></div>
+          ${tt.disc ? `<div class="line"><span>${t('discount')}</span><span class="num">-${money(tt.disc)}</span></div>` : ''}
+          <div class="line"><span>${t('tax')} (${taxRate}%)</span><span class="num">${money(tt.tax)}</span></div>
+          <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>`;
+        linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { const l = cart[Number(b.getAttribute('data-plus'))]; l.qty += 1; paint(); }; });
+        linesEl.querySelectorAll('[data-minus]').forEach((b) => { b.onclick = () => { const i = Number(b.getAttribute('data-minus')); cart[i].qty -= 1; if (cart[i].qty <= 0) cart.splice(i, 1); paint(); }; });
+      };
+
+      const addProduct = (p) => {
+        const found = cart.find((l) => l.product_id === p.id);
+        if (found) found.qty += 1;
+        else cart.push({ product_id: p.id, name: S.lang === 'en' && p.name_en ? p.name_en : p.name, price: Number(p.price), qty: 1, stock: Number(p.qty) });
+        paint();
+      };
+      grid.querySelectorAll('[data-add]').forEach((b) => {
+        b.onclick = () => { const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add'))); if (p) addProduct(p); };
+      });
+      document.getElementById('posSearch').oninput = (ev) => {
+        const q = ev.target.value.toLowerCase();
+        grid.querySelectorAll('[data-add]').forEach((b) => {
+          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
+          b.hidden = q && !(p.name + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase().includes(q);
+        });
+      };
+      const bc = document.getElementById('posBarcode');
+      bc.onkeydown = async (ev) => {
+        if (ev.key !== 'Enter') return;
+        const code = bc.value.trim();
+        if (!code) return;
+        try {
+          const out = await api('/api/products/barcode/' + encodeURIComponent(code));
+          addProduct(out.product);
+          bc.value = '';
+        } catch (err) { toast('Not found', true); }
+      };
+      document.getElementById('posDiscount').oninput = paint;
+      document.querySelectorAll('#payMethods button').forEach((b) => {
+        b.onclick = () => {
+          method = b.getAttribute('data-method');
+          document.querySelectorAll('#payMethods button').forEach((x) => x.classList.toggle('active', x === b));
+        };
+      });
+      document.getElementById('clearCart').onclick = () => { cart.length = 0; paint(); };
+      document.getElementById('checkout').onclick = async () => {
+        if (!cart.length) return toast(t('emptyCart'), true);
+        const tt = totals();
+        const paidEl = document.getElementById('posPaid');
+        const body = {
+          items: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price })),
+          discount: tt.disc,
+          customer_id: document.getElementById('posCustomer').value || null,
+          payment_method: method,
+          paid: method === 'credit' ? 0 : (paidEl.value ? Number(paidEl.value) : tt.total)
+        };
+        try {
+          const out = await api('/api/sales', { method: 'POST', body });
+          cart.length = 0;
+          paidEl.value = '';
+          document.getElementById('posDiscount').value = '0';
+          paint();
+          showReceipt(out.sale, out.items);
+        } catch (err) { toast(errMsg(err), true); }
+      };
+      paint();
+    };
+    return { title: t('pos'), html, bind };
+  }
+
+  /* ---------- customers / suppliers ---------- */
+  async function viewCustomers() {
+    const list = await api('/api/customers');
+    const rows = list.customers.map((c) => `<tr>
+      <td><strong>${esc(c.name)}</strong></td><td>${esc(c.phone || '—')}</td><td>${esc(c.email || '—')}</td>
+      <td class="num">${money(c.balance)}</td>
+      <td class="row end">${can('customers.write') ? `<button class="btn sm ghost" data-edit="${c.id}"><i class="ti ti-pencil"></i></button>` : ''}
+      ${can('customers.write') ? `<button class="btn sm danger" data-del="${c.id}"><i class="ti ti-trash"></i></button>` : ''}</td>
+    </tr>`).join('');
+    const html = `
+      <div class="row"><div class="search"><i class="ti ti-search"></i><input id="cSearch" placeholder="${t('search')}"></div>
+        ${can('customers.write') ? `<button class="btn primary" id="addC"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('phone')}</th><th>${t('email')}</th><th>${t('total')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const search = document.getElementById('cSearch');
+      if (search) search.oninput = () => { const q = search.value.toLowerCase(); document.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = q && !tr.textContent.toLowerCase().includes(q); }); };
+      const form = (c) => `<h2>${c ? t('edit') : t('add')} · ${t('customers')}</h2>
+        <form id="cForm">
+          <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(c ? c.name : '')}"></div>
+          <div class="field"><label>${t('phone')}</label><input name="phone" value="${esc(c ? c.phone || '' : '')}"></div>
+          <div class="field"><label>${t('email')}</label><input name="email" type="email" value="${esc(c ? c.email || '' : '')}"></div>
+          <div class="field"><label>${t('address')}</label><input name="address" value="${esc(c ? c.address || '' : '')}"></div>
+          <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+        </form>`;
+      const add = document.getElementById('addC');
+      if (add) add.onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('cForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/customers', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const c = list.customers.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(form(c));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('cForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/customers/' + c.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/customers/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('customers'), html, bind };
+  }
+
+  async function viewSuppliers() {
+    const list = await api('/api/suppliers');
+    const rows = list.suppliers.map((s) => `<tr>
+      <td><strong>${esc(s.name)}</strong></td><td>${esc(s.phone || '—')}</td><td>${esc(s.email || '—')}</td><td>${esc(s.address || '—')}</td>
+      <td class="row end">${can('suppliers.write') ? `<button class="btn sm ghost" data-edit="${s.id}"><i class="ti ti-pencil"></i></button>` : ''}
+      ${can('suppliers.write') ? `<button class="btn sm danger" data-del="${s.id}"><i class="ti ti-trash"></i></button>` : ''}</td></tr>`).join('');
+    const html = `
+      <div class="row"><div class="spacer"></div>
+        ${can('suppliers.write') ? `<button class="btn primary" id="addS"><i class="ti ti-plus"></i>${t('add')}</button>` : ''}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('phone')}</th><th>${t('email')}</th><th>${t('address')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+    const bind = () => {
+      const form = (s) => `<h2>${s ? t('edit') : t('add')} · ${t('suppliers')}</h2>
+        <form id="sForm">
+          <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(s ? s.name : '')}"></div>
+          <div class="field"><label>${t('phone')}</label><input name="phone" value="${esc(s ? s.phone || '' : '')}"></div>
+          <div class="field"><label>${t('email')}</label><input name="email" value="${esc(s ? s.email || '' : '')}"></div>
+          <div class="field"><label>${t('address')}</label><input name="address" value="${esc(s ? s.address || '' : '')}"></div>
+          <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+        </form>`;
+      const add = document.getElementById('addS');
+      if (add) add.onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('sForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/suppliers', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const s = list.suppliers.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(form(s));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('sForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            try { await api('/api/suppliers/' + s.id, { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/suppliers/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('suppliers'), html, bind };
+  }
+
+  /* ---------- reports ---------- */
+  async function viewReports() {
+    const d = await api('/api/reports/overview?days=30');
+    const payLabel = (m) => (m === 'cash' ? t('cash') : m === 'card' ? t('card') : t('credit'));
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('last30'), money(d.totals.period), cur())}
+        ${statCard(t('salesCount'), d.totals.periodCount, '')}
+        ${statCard(t('avgTicket'), money(d.totals.avgTicket), cur())}
+        ${statCard(t('grossProfit'), money(d.profit.gross), cur(), 'ok')}
+      </div>
+      <div class="card"><h3><i class="ti ti-chart-bar"></i>${t('last30')}</h3>${chart(d.series)}</div>
+      <div class="grid g3">
+        <div class="card"><h3><i class="ti ti-trending-up"></i>${t('topProducts')}</h3>${barList(d.topProducts, 'name', 'total', (v) => money(v))}</div>
+        <div class="card"><h3><i class="ti ti-credit-card"></i>${t('byPayment')}</h3>${barList(d.payments.map((p) => ({ name: payLabel(p.payment_method), total: p.total })), 'name', 'total', (v) => money(v))}</div>
+        <div class="card"><h3><i class="ti ti-user-check"></i>${t('byCashier')}</h3>${barList(d.cashiers, 'name', 'total', (v) => money(v))}</div>
+      </div>
+      <div class="grid g4">
+        ${statCard(t('stockValue'), money(d.stock.value), cur())}
+        ${statCard(t('grossProfit'), money(d.profit.gross), cur(), 'ok')}
+        ${statCard(t('purchases'), money(d.counts.purchasesTotal), cur())}
+        ${statCard(t('lowStock'), d.stock.lowCount, '', d.stock.lowCount ? 'warn' : 'ok')}
+      </div>`;
+    return { title: t('reports'), html };
+  }
+
+  /* ---------- users ---------- */
+  async function viewUsers() {
+    const list = await api('/api/users');
+    const rows = list.users.map((u) => `<tr>
+      <td><strong>${esc(u.name)}</strong><div class="muted">${esc(u.email)}</div></td>
+      <td><span class="tag orange">${esc(u.role)}</span></td>
+      <td><span class="tag ${u.active ? 'ok' : 'red'}">${esc(u.active ? t('active') : t('inactive'))}</span></td>
+      <td class="row end"><button class="btn sm ghost" data-edit="${u.id}"><i class="ti ti-pencil"></i></button>
+      <button class="btn sm danger" data-del="${u.id}"><i class="ti ti-trash"></i></button></td></tr>`).join('');
+    const html = `
+      <div class="row"><div class="spacer"></div><button class="btn primary" id="addU"><i class="ti ti-plus"></i>${t('addUser')}</button></div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('name')}</th><th>${t('role')}</th><th>${t('status')}</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div></div>`;
+    const bind = () => {
+      const roleOpts = (sel) => ['admin', 'manager', 'cashier', 'viewer'].map((r) => `<option value="${r}" ${sel === r ? 'selected' : ''}>${r}</option>`).join('');
+      const form = (u) => `<h2>${u ? t('edit') : t('addUser')}</h2>
+        <form id="uForm">
+          <div class="field"><label>${t('name')}</label><input name="name" required value="${esc(u ? u.name : '')}"></div>
+          ${u ? '' : `<div class="field"><label>${t('email')}</label><input name="email" type="email" required></div>`}
+          <div class="field"><label>${t('role')}</label><select name="role">${roleOpts(u ? u.role : 'cashier')}</select></div>
+          <div class="field"><label>${t('password')}${u ? ' (اتركه فاضي للتغيير)' : ''}</label><input name="password" type="password" ${u ? '' : 'required minlength="6"'}></div>
+          ${u ? `<div class="field"><label>${t('active')}</label><select name="active"><option value="true" ${u.active ? 'selected' : ''}>${t('active')}</option><option value="false" ${!u.active ? 'selected' : ''}>${t('inactive')}</option></select></div>` : ''}
+          <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+        </form>`;
+      document.getElementById('addU').onclick = () => {
+        openModal(form(null));
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('uForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          try { await api('/api/users', { method: 'POST', body: Object.fromEntries(new FormData(ev.target).entries()) }); closeModal(); toast(t('added')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      };
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          const u = list.users.find((x) => x.id === Number(b.getAttribute('data-edit')));
+          openModal(form(u));
+          document.getElementById('cancelBtn').onclick = closeModal;
+          document.getElementById('uForm').onsubmit = async (ev) => {
+            ev.preventDefault();
+            const body = Object.fromEntries(new FormData(ev.target).entries());
+            if (!body.password) delete body.password;
+            body.active = body.active === 'true';
+            try { await api('/api/users/' + u.id, { method: 'PUT', body }); closeModal(); toast(t('updated')); render(); }
+            catch (err) { toast(errMsg(err), true); }
+          };
+        };
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/users/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: t('users'), html, bind };
+  }
+
+  /* ---------- settings ---------- */
+  async function viewSettings() {
+    const out = await api('/api/settings');
+    const s = out.settings;
+    const field = (name, label, type) => `<div class="field"><label>${esc(label)}</label><input name="${name}" type="${type || 'text'}" value="${esc(s[name] || '')}"></div>`;
+    const html = `
+      <div class="card">
+        <h3><i class="ti ti-palette"></i>${t('brand')}</h3>
+        <p class="muted" style="margin-top:-6px">${t('settingsNote')}</p>
+        <form id="setForm" class="grid g2">
+          ${field('brand_name', t('brand'))}
+          ${field('brand_name_ar', t('brandAr'))}
+          ${field('brand_tagline_ar', 'الشعار (عربي)')}
+          ${field('brand_tagline_en', 'Tagline (EN)')}
+          ${field('currency', t('currency'))}
+          ${field('currency_symbol', t('currencySymbol'))}
+          ${field('tax_rate', t('taxRate'), 'number')}
+          ${field('support_phone', t('supportPhone'))}
+          ${field('support_email', t('supportEmail'))}
+          ${field('address_ar', 'العنوان (عربي)')}
+          ${field('address_en', 'Address (EN)')}
+          ${field('receipt_footer_ar', t('receiptFooter') + ' (AR)')}
+          <div class="row end" style="grid-column:1/-1"><button class="btn primary" type="submit">${t('save')}</button></div>
+        </form>
+      </div>`;
+    const bind = () => {
+      document.getElementById('setForm').onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+          const out2 = await api('/api/settings', { method: 'PUT', body: Object.fromEntries(new FormData(ev.target).entries()) });
+          S.cfg = { ...S.cfg, brand: out2.settings.brand_name, currency: out2.settings.currency, currencySymbol: out2.settings.currency_symbol, taxRate: Number(out2.settings.tax_rate) };
+          toast(t('saved'));
+          render();
+        } catch (err) { toast(errMsg(err), true); }
+      };
+    };
+    return { title: t('settings'), html, bind };
+  }
+
+  /* ---------- router ---------- */
+  const ROUTES = [
+    { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
+    { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOS },
+    { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
+    { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProducts },
+    { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },
+    { path: '/app/purchases', key: 'purchases', cap: 'purchases.read', fn: viewPurchases },
+    { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomers },
+    { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliers },
+    { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },
+    { path: '/app/users', key: 'users', cap: 'users.manage', fn: viewUsers },
+    { path: '/app/settings', key: 'settings', cap: 'settings.manage', fn: viewSettings }
+  ];
+
+  let rendering = false;
+  async function render() {
+    if (rendering) return;
+    if (!S.user) { renderLogin(); return; }
+    rendering = true;
+    applyTheme();
+    const path = (location.pathname.replace(/\/+$/, '') || '/app');
+    const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
+    try {
+      if (!can(route.cap)) {
+        appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">${t('noPermission')}</div></div>`);
+        bindShell();
+        return;
+      }
+      appEl.innerHTML = shell(route.key, t(route.key), `<div class="boot" style="position:static;height:220px"><span class="spinner"></span></div>`);
+      bindShell();
+      const view = await route.fn();
+      appEl.innerHTML = shell(route.key, view.title, view.html);
+      bindShell();
+      if (view.bind) view.bind();
+    } catch (err) {
+      if (err && err.message === 'unauthorized') return;
+      appEl.innerHTML = shell(route.key, t(route.key), `<div class="card"><div class="empty">${esc(errMsg(err))}</div></div>`);
+      bindShell();
+    } finally {
+      rendering = false;
+    }
+  }
+
+  async function boot() {
+    applyTheme();
+    try {
+      const cfg = await api('/api/public/config');
+      S.cfg = cfg;
+      S.user = cfg.user;
+    } catch (err) {
+      S.user = null;
+    }
+    bootEl.hidden = true;
+    appEl.hidden = false;
+    if (!S.user) renderLogin();
+    else render();
+  }
+
+  boot();
+})();
