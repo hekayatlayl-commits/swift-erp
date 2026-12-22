@@ -4,7 +4,7 @@
 
   const L = {
     ar: {
-      app: 'التطبيق', dashboard: 'لوحة التحكم', pos: 'نقطة البيع', products: 'المنتجات', inventory: 'المخزون',
+      app: 'التطبيق', dashboard: 'لوحة التحكم', pos: 'شاشة الكاشير', products: 'الأصناف', inventory: 'المخزون',
       purchases: 'المشتريات', sales: 'المبيعات', customers: 'العملاء', suppliers: 'الموردون', reports: 'التقارير',
       users: 'المستخدمون', settings: 'الإعدادات', logout: 'خروج', search: 'بحث', add: 'إضافة', save: 'حفظ',
       cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', close: 'إغلاق', name: 'الاسم', nameEn: 'الاسم بالإنجليزية',
@@ -34,7 +34,7 @@
       confirmDelete: 'متأكد من الحذف؟', language: 'English', overview: 'نظرة عامة', modules: 'الوحدات', cart: 'السلة', branches: 'الفروع', expenses: 'المصروفات', financials: 'القوائم المالية', transfer: 'نقل مخزون', transfers: 'حركات النقل', fromBranch: 'من فرع', toBranch: 'إلى فرع', cash: 'نقدي', cashDrawer: 'الخزنة', expectedDrawer: 'المتوقع في الدرج', cashIn: 'دخل نقدي', cashOut: 'مصروف نقدي', revenue: 'الإيراد الصافي', taxCollected: 'ضريبة محصّلة', discounts: 'خصومات', cogs: 'تكلفة المبيعات', netProfit: 'صافي الربح', expensesTotal: 'إجمالي المصروفات', margin: 'هامش الربح', amount: 'المبلغ', description: 'البيان', addExpense: 'إضافة مصروف', periodFrom: 'من', periodTo: 'إلى', branch: 'الفرع', apply: 'تطبيق', defaultBranch: 'الفرع الافتراضي', more: 'المزيد', shifts: 'الشيفتات', returns: 'المرتجعات', import: 'استيراد المبيعات', hr: 'HR', soon: 'قريبًا', comingSoon: 'الشاشة دي قيد التنفيذ وهتكون متاحة قريب.', hold: 'تعليق', saveDraft: 'حفظ', shipping: 'الشحن والتوصيل', remaining: 'المتبقي', dueAmount: 'المطلوب دفعه', invoiceNoShort: 'رقم الفاتورة', export: 'تصدير', filterBtn: 'تصفية', type: 'النوع', statusCol: 'الحالة', imageUrl: 'رابط صورة المنتج', storeName: 'اسم المتجر', storeAddress: 'العنوان', storePhone: 'التليفون', taxNumber: 'الرقم الضريبي', logo: 'الشعار', general: 'عام', invoiceSettings: 'إعدادات الفاتورة والإيصال', currencyTab: 'العملات', paymentMethods: 'طرق الدفع', branchesTab: 'الفروع', categoriesTab: 'الفئات', modulesTab: 'الوحدات', taxTab: 'الضريبة', warehousesTab: 'المخازن', advanced: 'الضبط العام', addCategory: 'إضافة تصنيف', categories: 'التصنيفات', invoicesCount: 'عدد الفواتير', balance: 'الرصيد', importProducts: 'استيراد منتجات', downloadTemplate: 'تحميل القالب', chooseFile: 'اختيار ملف CSV', importRun: 'استيراد', imported: 'تم الاستيراد', heldCarts: 'المعلّقة', resume: 'استئناف'
     },
     en: {
-      app: 'App', dashboard: 'Dashboard', pos: 'Point of sale', products: 'Products', inventory: 'Inventory',
+      app: 'App', dashboard: 'Dashboard', pos: 'Cashier screen', products: 'Items', inventory: 'Inventory',
       purchases: 'Purchases', sales: 'Sales', customers: 'Customers', suppliers: 'Suppliers', reports: 'Reports',
       users: 'Users', settings: 'Settings', logout: 'Log out', search: 'Search', add: 'Add', save: 'Save',
       cancel: 'Cancel', delete: 'Delete', edit: 'Edit', close: 'Close', name: 'Name', nameEn: 'English name',
@@ -206,24 +206,24 @@
 
   /* ---------- shell ---------- */
   const NAV = [
-    { key: 'dashboard', path: '/app', icon: 'ti-layout-dashboard', cap: 'reports.read', group: 'main' },
-    { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read', group: 'main' },
-    { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read', group: 'main' },
-    { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read', group: 'main' },
-    { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read', group: 'main' },
-    { key: 'sales', path: '/app/sales', icon: 'ti-file-invoice', cap: 'sales.read', group: 'main' },
-    { key: 'pos', path: '/app/pos', icon: 'ti-device-desktop', cap: 'pos.use', group: 'main' },
-    { key: 'shifts', path: '/app/shifts', icon: 'ti-clock-hour-4', cap: 'pos.use', group: 'main' },
-    { key: 'returns', path: '/app/returns', icon: 'ti-arrow-back-up', cap: 'sales.read', group: 'main' },
-    { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'main' },
-    { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'main' },
-    { key: 'hr', path: '/app/hr', icon: 'ti-id-badge-2', cap: 'users.manage', group: 'main' },
-    { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read', group: 'more' },
-    { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'more' },
-    { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'more' },
-    { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read', group: 'more' },
-    { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'more' },
-    { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage', group: 'more' }
+    { key: 'pos', path: '/app/pos', icon: 'ti-device-desktop', cap: 'pos.use', group: 'ops' },
+    { key: 'sales', path: '/app/sales', icon: 'ti-file-invoice', cap: 'sales.read', group: 'ops' },
+    { key: 'returns', path: '/app/returns', icon: 'ti-arrow-back-up', cap: 'sales.read', group: 'ops' },
+    { key: 'shifts', path: '/app/shifts', icon: 'ti-clock-hour-4', cap: 'pos.use', group: 'ops' },
+    { key: 'dashboard', path: '/app', icon: 'ti-layout-dashboard', cap: 'reports.read', group: 'ops' },
+    { key: 'products', path: '/app/products', icon: 'ti-package', cap: 'products.read', group: 'stock' },
+    { key: 'inventory', path: '/app/inventory', icon: 'ti-stack-2', cap: 'inventory.read', group: 'stock' },
+    { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read', group: 'stock' },
+    { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read', group: 'stock' },
+    { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read', group: 'people' },
+    { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read', group: 'people' },
+    { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'money' },
+    { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
+    { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'money' },
+    { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'setup' },
+    { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'setup' },
+    { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage', group: 'setup' },
+    { key: 'hr', path: '/app/hr', icon: 'ti-id-badge-2', cap: 'users.manage', group: 'setup' }
   ];
 
   const CAPS = {
@@ -240,33 +240,49 @@
   function shell(activeKey, title, body) {
     const brand = (state.cfg && state.cfg.brand) || 'ERP';
     const initials = (state.user && state.user.name || '?').slice(0, 1).toUpperCase();
-    const navItem = (n) => `<a href="${n.path}" data-nav class="${n.key === activeKey ? 'active' : ''}"><i class="ti ${n.icon}"></i>${t(n.key)}</a>`;
-    const nav = NAV.filter((n) => can(n.cap) && n.group === 'main').map(navItem).join('')
-      + `<div class="grp">${t('more')}</div>`
-      + NAV.filter((n) => can(n.cap) && n.group === 'more').map(navItem).join('');
+    const navItem = (n) => `<a href="${n.path}" data-nav class="${n.key === activeKey ? 'active' : ''}"><i class="ti ${n.icon}"></i><span>${t(n.key)}</span></a>`;
+    const group = (g, label) => {
+      const items = NAV.filter((n) => can(n.cap) && n.group === g);
+      if (!items.length) return '';
+      return `<div class="navgrp">${label}</div>${items.map(navItem).join('')}`;
+    };
+    const role = (state.user && state.user.role || '').toUpperCase();
     return `
       <div class="shell">
         <aside class="side" id="side">
-          <div class="side-brand"><span class="mark">${e(brand.slice(0, 1))}</span>${e(brand)}</div>
-          <nav>${nav}</nav>
+          <div class="side-brand">
+            <span class="brand-logo">${esc((state.cfg && state.cfg.logo_text) || brand.slice(0, 1))}</span>
+            <span class="brand-txt"><b>${esc(brand)}</b><small>${esc((state.cfg && state.cfg.brandAr) || '')}</small></span>
+          </div>
+          <nav class="sidenav">
+            ${group('ops', 'العمليات اليومية')}
+            ${group('stock', 'المخزون')}
+            ${group('people', 'العملاء والموردون')}
+            ${group('money', 'المال والتقارير')}
+            ${group('setup', 'الإعدادات')}
+          </nav>
           <div class="side-foot">
             <a href="#" id="logoutBtn2" class="logout"><i class="ti ti-logout"></i>${t('logout')}</a>
-            <div class="muted" style="margin-top:8px">${e(state.user ? state.user.email : '')}</div>
-            <div class="muted">${e((state.cfg && state.cfg.currency) || '')} · ${t('taxRate')} ${state.cfg ? state.cfg.taxRate : 0}%</div>
+            <div class="side-meta">v1.4 · ${esc(state.user ? state.user.email : '')}</div>
           </div>
         </aside>
         <div class="main">
-          <div class="top">
+          <header class="top">
             <button class="icon" id="menuBtn"><i class="ti ti-menu-2"></i></button>
-            <h1>${e(title)}</h1>
-            <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
-            <button class="icon" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
-            <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
-            <div class="who"><span class="avatar">${e(initials)}</span><span>${e(state.user ? state.user.name : '')}</span></div>
-            <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
-          </div>
+            <h1><i class="ti ${((NAV.find((n) => n.key === activeKey) || {}).icon) || 'ti-point'}"></i>${e(title)}</h1>
+            <div class="top-right">
+              <span class="ws-chip"><i class="ti ti-building-store"></i>${esc(brand)}</span>
+              <span class="role-chip">${esc(role)}</span>
+              <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
+              <button class="icon" id="themeBtn"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
+              <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
+              <span class="who"><span class="avatar">${e(initials)}</span><span class="who-name">${e(state.user ? state.user.name : '')}</span></span>
+              <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
+            </div>
+          </header>
           ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i> نسخة تجريبية — البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية. <a href="#" id="resetDemo">مسح وإعادة تعيين بيانات الديمو</a></div>` : ''}
           <div class="content" id="content">${body}</div>
+          <footer class="app-foot">${esc(brand)} ERP · v1.4 · ${new Date().getFullYear()}</footer>
         </div>
       </div>`;
   }
