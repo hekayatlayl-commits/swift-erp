@@ -154,7 +154,11 @@ app.get('/api/public/config', wrap(async (req, res) => {
       const all = await db.pool.query('SELECT id, name FROM branches ORDER BY is_default DESC, id');
       branches = all.rows;
     }
-    const sh = await db.pool.query(`SELECT id FROM shifts WHERE status = 'open' ORDER BY id DESC LIMIT 1`);
+    const scope = await effectiveBranch(req);
+    const sh = await db.pool.query(
+      `SELECT id FROM shifts WHERE status = 'open' AND ($1::int IS NULL OR branch_id = $1::int) ORDER BY id DESC LIMIT 1`,
+      [scope.all ? null : scope.id]
+    );
     shift = sh.rows[0] ? sh.rows[0].id : null;
   }
   res.json({
