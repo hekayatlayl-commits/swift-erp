@@ -196,3 +196,5 @@ tbody tr:hover{background:var(--grey)}
 .soon{display:grid; place-items:center; gap:8px; padding:44px 16px; text-align:center; color:var(--soft)}
 .soon i{font-size:34px; color:var(--orange)}
 .soon b{font-family:var(--display); color:var(--ink); font-size:16px}
+.demo-banner{display:flex;align-items:center;gap:8px;background:var(--tint);color:var(--orange);padding:8px 22px;font-size:13px;font-weight:600;border-bottom:1px solid var(--line)}
+.demo-banner a{text-decoration:underline}

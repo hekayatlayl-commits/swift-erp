@@ -123,7 +123,7 @@
   }
 
   function errMsg(err) {
-    const map = { insufficient_stock: t('insufficient'), customer_required_for_credit: t('creditNeedsCustomer'), email_taken: 'Email already used', invalid_fields: 'Invalid fields', forbidden: t('noPermission') };
+    const map = { demo_readonly: 'الحساب التجريبي للعرض فقط — الإعدادات مقفولة', insufficient_stock: t('insufficient'), customer_required_for_credit: t('creditNeedsCustomer'), email_taken: 'Email already used', invalid_fields: 'Invalid fields', forbidden: t('noPermission') };
     return map[err.code] || err.message || 'Error';
   }
 
@@ -149,7 +149,7 @@
             <button class="btn primary full" type="submit">${t('loginBtn')}</button>
             <p class="form-msg" id="loginMsg" style="color:var(--red);font-size:13px;min-height:18px;margin:10px 0 0"></p>
           </form>
-          <div class="hint">${t('demo')}: <code>admin@swift.app</code> / <code>admin1234</code><br><code>cashier@swift.app</code> / <code>cashier1234</code></div>
+          <div class="hint">${t('demo')} (بيانات ديمو فقط): <code>admin@swift.app</code> / <code>admin1234</code><br><code>cashier@swift.app</code> / <code>cashier1234</code></div>
         </div>
       </div>`;
     document.getElementById('langBtn').onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); renderLogin(); };
@@ -230,6 +230,7 @@
             <div class="who"><span class="avatar">${e(initials)}</span><span>${e(state.user ? state.user.name : '')}</span></div>
             <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
           </div>
+          ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i> نسخة تجريبية — البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية. <a href="#" id="resetDemo">مسح وإعادة تعيين بيانات الديمو</a></div>` : ''}
           <div class="content" id="content">${body}</div>
         </div>
       </div>`;
@@ -251,6 +252,13 @@
     if (ob) ob.onclick = doLogout;
     const ob2 = document.getElementById('logoutBtn2');
     if (ob2) ob2.onclick = (ev) => { ev.preventDefault(); doLogout(); };
+    const rd = document.getElementById('resetDemo');
+    if (rd) rd.onclick = async (ev) => {
+      ev.preventDefault();
+      if (!confirm('مسح كل بيانات الديمو وإرجاعها زي الأول؟')) return;
+      try { await api('/api/demo/reset', { method: 'POST' }); toast(t('saved')); render(); }
+      catch (err) { toast(errMsg(err), true); }
+    };
   }
 
   function navigate(path) {

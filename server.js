@@ -11,6 +11,19 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 
+// every request runs inside the tenant context of its session (default: demo)
+app.use((req, res, next) => {
+  let tenant = 'demo';
+  try {
+    const token = (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='));
+    if (token) {
+      const payload = readToken(decodeURIComponent(token.slice(COOKIE.length + 1)));
+      if (payload && payload.tenant === 'real') tenant = 'real';
+    }
+  } catch (e) { /* ignore */ }
+  db.asTenant(tenant, () => next());
+});
+
 const COOKIE = 'sw_sid';
 
 function parseCookies(req) {
@@ -24,8 +37,8 @@ function parseCookies(req) {
   return out;
 }
 
-function setSession(res, user) {
-  const token = makeToken({ uid: user.id, role: user.role });
+function setSession(res, user, tenant) {
+  const token = makeToken({ uid: user.id, role: user.role, tenant: tenant || 'demo' });
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   res.append('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${secure}`);
 }
@@ -38,9 +51,11 @@ async function currentUser(req) {
   const cookies = parseCookies(req);
   const payload = readToken(cookies[COOKIE]);
   if (!payload || !payload.uid) return null;
-  const { rows } = await db.pool.query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
+  const tenant = payload.tenant === 'real' ? 'real' : 'demo';
+  const { rows } = await db.pools[tenant].query('SELECT id, name, email, role, active FROM users WHERE id = $1', [payload.uid]);
   const user = rows[0];
   if (!user || !user.active) return null;
+  user.tenant = tenant;
   return user;
 }
 
@@ -79,13 +94,18 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!email || !password) return res.status(400).json({ error: 'missing_fields' });
-  const { rows } = await db.pool.query('SELECT * FROM users WHERE lower(email) = $1', [email]);
-  const user = rows[0];
-  if (!user || !user.active || !verifyPassword(password, user.pass_hash)) {
-    return res.status(401).json({ error: 'invalid_credentials' });
-  }
-  setSession(res, user);
-  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+  const attempt = async (tenant) => {
+    const { rows } = await db.pools[tenant].query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+    const user = rows[0];
+    if (!user || !user.active || !verifyPassword(password, user.pass_hash)) return null;
+    return user;
+  };
+  let tenant = 'real';
+  let user = await attempt('real');
+  if (!user) { tenant = 'demo'; user = await attempt('demo'); }
+  if (!user) return res.status(401).json({ error: 'invalid_credentials' });
+  setSession(res, user, tenant);
+  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant } });
 }));
 
 app.post('/api/auth/logout', (req, res) => {
@@ -110,7 +130,7 @@ app.get('/api/public/config', wrap(async (req, res) => {
     currency: s.currency,
     currencySymbol: s.currency_symbol,
     taxRate: num(s.tax_rate),
-    user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null
+    user: user ? { id: user.id, name: user.name, email: user.email, role: user.role, tenant: user.tenant } : null
   });
 }));
 
@@ -119,6 +139,7 @@ app.get('/api/settings', requireCap('settings.manage'), wrap(async (req, res) =>
 }));
 
 app.put('/api/settings', requireCap('settings.manage'), wrap(async (req, res) => {
+  if (req.user.tenant !== 'real') return res.status(403).json({ error: 'demo_readonly' });
   const patch = req.body && typeof req.body === 'object' ? req.body : {};
   const allowed = ['brand_name', 'brand_name_ar', 'brand_tagline_ar', 'brand_tagline_en', 'currency', 'currency_symbol', 'tax_rate', 'support_phone', 'support_email', 'address_ar', 'address_en', 'receipt_footer_ar', 'receipt_footer_en', 'tax_number', 'logo_text'];
   const clean = {};
@@ -1100,16 +1121,24 @@ app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) =
   });
 }));
 
+/* ---------------- demo data reset ---------------- */
+
+app.post('/api/demo/reset', requireAuth, wrap(async (req, res) => {
+  if (req.user.tenant !== 'demo' || req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  await db.resetDemo();
+  res.json({ ok: true });
+}));
+
 /* ---------------- public leads ---------------- */
 
 app.post('/api/leads', wrap(async (req, res) => {
   const name = String(req.body.name || '').slice(0, 120);
   const phone = String(req.body.phone || '').slice(0, 40);
   if (!name || !phone) return res.status(400).json({ error: 'missing_fields' });
-  await db.pool.query(
+  await db.asTenant('real', () => db.pool.query(
     'INSERT INTO leads (name, phone, email, business, message) VALUES ($1,$2,$3,$4,$5)',
     [name, phone, String(req.body.email || '').slice(0, 120), String(req.body.business || '').slice(0, 120), String(req.body.message || '').slice(0, 2000)]
-  );
+  ));
   res.json({ ok: true });
 }));
 
@@ -1125,7 +1154,7 @@ app.get('/', wrap(async (req, res) => {
 
 app.get('/:lang(ar|en)', wrap(async (req, res) => {
   const lang = req.params.lang;
-  const settings = await db.getSettings();
+  const settings = await db.asTenant('real', () => db.getSettings());
   res.append('Set-Cookie', `lang=${lang}; Path=/; SameSite=Lax; Max-Age=31536000`);
   res.type('html').send(site.page(lang, settings));
 }));
