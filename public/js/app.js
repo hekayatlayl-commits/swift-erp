@@ -19,7 +19,7 @@
       noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
       clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
       role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
-      accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
       taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
       saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
       newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
@@ -49,7 +49,7 @@
       noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
       clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
       role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
-      accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
       taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
       saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
       newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
@@ -228,7 +228,8 @@
     { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'setup' },
     { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'setup' },
     { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage', group: 'setup' },
-    { key: 'hr', path: '/app/hr', icon: 'ti-id-badge-2', cap: 'users.manage', group: 'setup' }
+    { key: 'hr', path: '/app/hr', icon: 'ti-id-badge-2', cap: 'users.manage', group: 'setup' },
+    { key: 'payroll', path: '/app/payroll', icon: 'ti-cash-register', cap: 'users.manage', group: 'setup' }
   ];
 
   const CAPS = {
@@ -3581,6 +3582,106 @@
     };
   }
 
+
+  /* ---------- payroll ---------- */
+  let payrollPeriod = new Date().toISOString().slice(0, 7);
+  async function viewPayroll() {
+    const d = await api('/api/payroll?period=' + encodeURIComponent(payrollPeriod));
+    const editable = !d.run || d.run.status === 'draft';
+    const statusTag = (st) => `<span class="tag ${st === 'paid' ? 'ok' : st === 'approved' ? 'orange' : ''}">${t(st === 'paid' ? 'paid' : st === 'approved' ? 'approved' : 'draft')}</span>`;
+    const rows = (d.lines || []).map((l) => `<tr data-emp="${l.employee_id}">
+        <td><strong>${esc(l.name)}</strong><div class="muted" style="font-size:11px">${esc(l.position || '—')}</div></td>
+        <td class="num">${money(l.base)}</td>
+        <td class="num">${money(l.commission)}</td>
+        <td class="num">${editable ? `<input type="number" step="0.01" class="pl-bonus" value="${l.bonus || 0}" style="width:88px;text-align:center">` : money(l.bonus)}</td>
+        <td class="num">${editable ? `<input type="number" step="0.01" class="pl-ded" value="${l.deduction || 0}" style="width:88px;text-align:center">` : money(l.deduction)}</td>
+        <td class="num"><b class="pl-net">${money(l.net)}</b></td></tr>`).join('');
+    const totalNet = (d.lines || []).reduce((x, l) => x + Number(l.net || 0), 0);
+    const history = (d.runs || []).map((r) => `<tr>
+        <td>${esc(r.period)}</td><td>${statusTag(r.status)}</td>
+        <td class="num">${r.lines_count}</td><td class="num">${money(r.total)}</td>
+        <td class="num">${r.approved_at ? fmtDate(r.approved_at) : '—'}</td></tr>`).join('');
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('periodLabel'), d.period, '')}
+        ${statCard(t('netPay'), money(d.run ? d.run.total : totalNet), cur())}
+        ${statCard(t('commission'), money((d.lines || []).reduce((x, l) => x + Number(l.commission || 0), 0)), cur())}
+        ${statCard(t('status'), d.run ? (d.run.status === 'paid' ? t('paid') : d.run.status === 'approved' ? t('approved') : t('draft')) : t('draft'), '')}
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap">
+          <div class="field" style="margin:0"><label>${t('periodLabel')}</label><input type="month" id="plPeriod" value="${d.period}"></div>
+          <button class="btn ghost sm" id="plLoad">${t('apply')}</button>
+          <div class="spacer"></div>
+          ${editable ? `<button class="btn primary sm" id="plGen"><i class="ti ti-calculator"></i>${t('generate')}</button>` : ''}
+          ${d.run && d.run.status === 'draft' ? `<button class="btn primary sm" id="plApprove"><i class="ti ti-check"></i>${t('approvePayroll')}</button>` : ''}
+          ${d.run && d.run.status === 'approved' ? `<button class="btn primary sm" id="plPay"><i class="ti ti-cash"></i>${t('payPayroll')}</button>` : ''}
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:6px">${t('payrollNote')}</div>
+      </div>
+      <div class="card"><h3><i class="ti ti-users"></i>${t('payroll')} — ${esc(d.period)}</h3>
+        <div class="tbl-wrap"><table id="plTable">
+          <thead><tr><th>${t('name')}</th><th class="num">${t('base')}</th><th class="num">${t('commission')}</th><th class="num">${t('bonus')}</th><th class="num">${t('deduction')}</th><th class="num">${t('netPay')}</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody>
+        </table></div>
+      </div>
+      <div class="card"><h3><i class="ti ti-history"></i>${t('payroll')}</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>${t('periodLabel')}</th><th>${t('status')}</th><th class="num">${t('hr')}</th><th class="num">${t('total')}</th><th>${t('approved')}</th></tr></thead>
+          <tbody>${history || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody>
+        </table></div>
+      </div>`;
+    return {
+      title: t('payroll'),
+      html,
+      bind: () => {
+        const p = document.getElementById('plPeriod');
+        if (p) p.onchange = () => { payrollPeriod = p.value || payrollPeriod; render(); };
+        const load = document.getElementById('plLoad');
+        if (load) load.onclick = () => { payrollPeriod = (document.getElementById('plPeriod') || {}).value || payrollPeriod; render(); };
+        const table = document.getElementById('plTable');
+        if (table) {
+          const recalc = () => {
+            table.querySelectorAll('tbody tr[data-emp]').forEach((tr) => {
+              const base = Number((d.lines.find((l) => String(l.employee_id) === tr.dataset.emp) || {}).base || 0);
+              const comm = Number((d.lines.find((l) => String(l.employee_id) === tr.dataset.emp) || {}).commission || 0);
+              const bonus = Number((tr.querySelector('.pl-bonus') || {}).value || 0);
+              const ded = Number((tr.querySelector('.pl-ded') || {}).value || 0);
+              const net = tr.querySelector('.pl-net');
+              if (net) net.textContent = money(base + comm + bonus - ded);
+            });
+          };
+          table.querySelectorAll('.pl-bonus, .pl-ded').forEach((i) => { i.oninput = recalc; });
+        }
+        const gen = document.getElementById('plGen');
+        if (gen) gen.onclick = async () => {
+          const lines = Array.from(document.querySelectorAll('#plTable tbody tr[data-emp]')).map((tr) => ({
+            employee_id: Number(tr.dataset.emp),
+            bonus: Number((tr.querySelector('.pl-bonus') || {}).value || 0),
+            deduction: Number((tr.querySelector('.pl-ded') || {}).value || 0)
+          }));
+          gen.disabled = true;
+          try {
+            await api('/api/payroll/generate', { method: 'POST', body: { period: d.period, lines } });
+            render();
+          } catch (err) { alert(errMsg(err)); gen.disabled = false; }
+        };
+        const app = document.getElementById('plApprove');
+        if (app) app.onclick = async () => {
+          app.disabled = true;
+          try { await api('/api/payroll/' + d.run.id + '/approve', { method: 'POST', body: {} }); render(); }
+          catch (err) { alert(errMsg(err)); app.disabled = false; }
+        };
+        const pay = document.getElementById('plPay');
+        if (pay) pay.onclick = async () => {
+          pay.disabled = true;
+          try { await api('/api/payroll/' + d.run.id + '/pay', { method: 'POST', body: {} }); render(); }
+          catch (err) { alert(errMsg(err)); pay.disabled = false; }
+        };
+      }
+    };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3588,6 +3689,7 @@
     { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturnsV5 },
     { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImportV3 },
     { path: '/app/hr', key: 'hr', cap: 'users.manage', fn: viewHR },
+    { path: '/app/payroll', key: 'payroll', cap: 'users.manage', fn: viewPayroll },
     { path: '/app/approvals', key: 'approvals', cap: 'reports.read', fn: viewApprovals },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
     { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProductsV3 },
