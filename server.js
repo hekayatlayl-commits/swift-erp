@@ -125,6 +125,16 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant } });
 }));
 
+app.post('/api/auth/demo-login', wrap(async (req, res) => {
+  const { rows } = await db.pools.demo.query(
+    `SELECT * FROM users WHERE active = true AND role = 'admin' ORDER BY (lower(email) = 'demo@swift.app') DESC, id LIMIT 1`
+  );
+  const user = rows[0];
+  if (!user) return res.status(404).json({ error: 'demo_unavailable' });
+  setSession(res, user, 'demo');
+  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant: 'demo' } });
+}));
+
 app.post('/api/auth/logout', (req, res) => {
   clearSession(res);
   res.json({ ok: true });

@@ -19,7 +19,7 @@
       noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
       clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
       role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
-      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', receivables: 'التحصيل والمديونيات', outstanding: 'إجمالي المديونية', collect: 'تحصيل', collected: 'المحصّل', paymentsHistory: 'سجل التحصيلات', lastPayment: 'آخر تحصيل', amountExceeds: 'المبلغ أكبر من المديونية', profitReports: 'تقارير الأرباح', profitByItem: 'الربح لكل صنف', profitByBranch: 'الربح لكل فرع', supplierPayments: 'مدفوعات الموردين', paySupplier: 'سداد', supplierDue: 'مستحقات الموردين', aging: 'أعمار الديون', b30: '0-30 يوم', b60: '31-60 يوم', b90: '61-90 يوم', b90p: 'أكثر من 90 يوم', agingNote: 'المستحق لكل فاتورة أو أمر شراء مقسّم على عمر الدين من تاريخ المستند.', cashflow: 'حركة الخزنة والبنك', openingBalance: 'رصيد افتتاحي', inflow: 'داخل', outflow: 'خارج', closingBalance: 'رصيد الإقفال', absenceDays: 'أيام غياب', autoDeduction: 'خصم الغياب', employees: 'الموظفين', attendance: 'الحضور والانصراف', checkIn: 'تسجيل حضور', checkOut: 'تسجيل انصراف', hours: 'ساعات', days: 'أيام', lateDays: 'أيام تأخير', todayStatus: 'حالة اليوم', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', receivables: 'التحصيل والمديونيات', outstanding: 'إجمالي المديونية', collect: 'تحصيل', collected: 'المحصّل', paymentsHistory: 'سجل التحصيلات', lastPayment: 'آخر تحصيل', amountExceeds: 'المبلغ أكبر من المديونية', profitReports: 'تقارير الأرباح', profitByItem: 'الربح لكل صنف', profitByBranch: 'الربح لكل فرع', supplierPayments: 'مدفوعات الموردين', paySupplier: 'سداد', supplierDue: 'مستحقات الموردين', aging: 'أعمار الديون', b30: '0-30 يوم', b60: '31-60 يوم', b90: '61-90 يوم', b90p: 'أكثر من 90 يوم', agingNote: 'المستحق لكل فاتورة أو أمر شراء مقسّم على عمر الدين من تاريخ المستند.', cashflow: 'حركة الخزنة والبنك', openingBalance: 'رصيد افتتاحي', inflow: 'داخل', outflow: 'خارج', closingBalance: 'رصيد الإقفال', absenceDays: 'أيام غياب', autoDeduction: 'خصم الغياب', demoLogin: 'دخول الديمو', demoLoginSub: 'ادخل على حساب تجربة مليان بيانات جاهزة — من غير بيانات دخول.', demoBanner: 'انت في حساب تجربة', exitDemo: 'الخروج للحساب الحقيقي', employees: 'الموظفين', attendance: 'الحضور والانصراف', checkIn: 'تسجيل حضور', checkOut: 'تسجيل انصراف', hours: 'ساعات', days: 'أيام', lateDays: 'أيام تأخير', todayStatus: 'حالة اليوم', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
       taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
       saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
       newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
@@ -49,7 +49,7 @@
       noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
       clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
       role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
-      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', receivables: 'Receivables', outstanding: 'Total outstanding', collect: 'Collect', collected: 'Collected', paymentsHistory: 'Collections history', lastPayment: 'Last payment', amountExceeds: 'Amount is more than the balance', profitReports: 'Profit reports', profitByItem: 'Profit per item', profitByBranch: 'Profit per branch', supplierPayments: 'Supplier payments', paySupplier: 'Pay', supplierDue: 'Payables', aging: 'Aging report', b30: '0-30 days', b60: '31-60 days', b90: '61-90 days', b90p: 'Over 90 days', agingNote: 'Outstanding per invoice or purchase order, bucketed by document age.', cashflow: 'Cash & bank movement', openingBalance: 'Opening balance', inflow: 'In', outflow: 'Out', closingBalance: 'Closing balance', absenceDays: 'Absence days', autoDeduction: 'Absence deduction', employees: 'Employees', attendance: 'Attendance', checkIn: 'Check in', checkOut: 'Check out', hours: 'Hours', days: 'Days', lateDays: 'Late days', todayStatus: 'Today', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', receivables: 'Receivables', outstanding: 'Total outstanding', collect: 'Collect', collected: 'Collected', paymentsHistory: 'Collections history', lastPayment: 'Last payment', amountExceeds: 'Amount is more than the balance', profitReports: 'Profit reports', profitByItem: 'Profit per item', profitByBranch: 'Profit per branch', supplierPayments: 'Supplier payments', paySupplier: 'Pay', supplierDue: 'Payables', aging: 'Aging report', b30: '0-30 days', b60: '31-60 days', b90: '61-90 days', b90p: 'Over 90 days', agingNote: 'Outstanding per invoice or purchase order, bucketed by document age.', cashflow: 'Cash & bank movement', openingBalance: 'Opening balance', inflow: 'In', outflow: 'Out', closingBalance: 'Closing balance', absenceDays: 'Absence days', autoDeduction: 'Absence deduction', demoLogin: 'Enter the demo', demoLoginSub: 'Open a demo account full of ready data — no credentials needed.', demoBanner: 'You are in the demo account', exitDemo: 'Go to the real account', employees: 'Employees', attendance: 'Attendance', checkIn: 'Check in', checkOut: 'Check out', hours: 'Hours', days: 'Days', lateDays: 'Late days', todayStatus: 'Today', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
       taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
       saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
       newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
@@ -180,17 +180,32 @@
           <div class="auth-brand"><span class="mark">${e(brand.slice(0, 1))}</span>${e(brand)}</div>
           <h1>${t('login')}</h1>
           <p class="sub">${t('loginSub')}</p>
+          <button class="btn primary full" id="demoBtn" type="button" style="margin-bottom:6px"><i class="ti ti-player-play"></i>${t('demoLogin')}</button>
+          <p class="sub" style="margin:0 0 16px;font-size:12.5px">${t('demoLoginSub')}</p>
           <form id="loginForm">
             <div class="field"><label>${t('email')}</label><input name="email" type="email" autocomplete="username" required></div>
             <div class="field"><label>${t('password')}</label><input name="password" type="password" autocomplete="current-password" required></div>
             <button class="btn primary full" type="submit">${t('loginBtn')}</button>
             <p class="form-msg" id="loginMsg" style="color:var(--red);font-size:13px;min-height:18px;margin:10px 0 0"></p>
           </form>
-          <div class="hint">${t('demo')} (بيانات ديمو فقط): <code>admin@swift.app</code> / <code>admin1234</code><br><code>cashier@swift.app</code> / <code>cashier1234</code></div>
+
         </div>
       </div>`;
     document.getElementById('langBtn').onclick = () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('sw_lang', state.lang); applyTheme(); renderLogin(); };
     document.getElementById('themeBtn').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('sw_theme', state.theme); applyTheme(); renderLogin(); };
+    document.getElementById('demoBtn').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const out = await api('/api/auth/demo-login', { method: 'POST', body: {} });
+        state.user = out.user;
+        await boot();
+      } catch (err) {
+        const msg = document.getElementById('loginMsg');
+        if (msg) msg.textContent = 'الديمو مش متاح دلوقتي — جرب تاني';
+        btn.disabled = false;
+      }
+    };
     document.getElementById('loginForm').onsubmit = async (ev) => {
       ev.preventDefault();
       const fd = new FormData(ev.target);
@@ -303,7 +318,7 @@
             </div>
             <div class="notif-panel" id="notifPanel" hidden></div>
           </header>
-          ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i> نسخة تجريبية — البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية. <a href="#" id="resetDemo">مسح وإعادة تعيين بيانات الديمو</a></div>` : ''}
+          ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i> ${t('demoBanner')} — البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية. <a href="#" id="resetDemo">مسح وإعادة تعيين بيانات الديمو</a> · <a href="#" id="exitDemo">${t('exitDemo')}</a></div>` : ''}
           <div class="content" id="content">${body}</div>
           <footer class="app-foot">${esc(brand)} ERP · v1.4 · ${new Date().getFullYear()}</footer>
         </div>
@@ -370,6 +385,13 @@
       const cfg = await api('/api/public/config');
       S.cfg = cfg; S.user = cfg.user;
       render();
+    };
+    const ex = document.getElementById('exitDemo');
+    if (ex) ex.onclick = async (ev) => {
+      ev.preventDefault();
+      try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch (err) { /* ignore */ }
+      S.user = null;
+      renderLogin();
     };
     const rd = document.getElementById('resetDemo');
     if (rd) rd.onclick = async (ev) => {
