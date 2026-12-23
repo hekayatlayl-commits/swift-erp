@@ -290,7 +290,7 @@
           </nav>
           <div class="side-foot">
             <a href="#" id="logoutBtn2" class="logout"><i class="ti ti-logout"></i>${t('logout')}</a>
-            <div class="side-meta">v1.4 · ${esc(state.user ? state.user.email : '')}</div>
+            <div class="side-meta">v1.5 · ${esc(state.user ? state.user.email : '')}</div>
           </div>
         </aside>
         <div class="scrim" id="scrim"></div>
@@ -320,7 +320,7 @@
           </header>
           ${state.user && state.user.tenant === 'demo' ? `<div class="demo-banner"><i class="ti ti-flask"></i><b>${t('demoBanner')}</b><span class="db-note">— البيانات هنا ديمو فقط ومفيش أي بيانات حقيقية.</span><a href="#" id="resetDemo">مسح وإعادة تعيين البيانات</a><span class="db-sep">·</span><a href="#" id="exitDemo">${t('exitDemo')}</a></div>` : ''}
           <div class="content" id="content">${body}</div>
-          <footer class="app-foot">${esc(brand)} ERP · v1.4 · ${new Date().getFullYear()}</footer>
+          <footer class="app-foot">${esc(brand)} ERP · v1.5 · ${new Date().getFullYear()}</footer>
         </div>
       </div>`;
   }
