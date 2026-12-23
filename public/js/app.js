@@ -1651,6 +1651,10 @@
         c.onclick = () => {
           smart = c.getAttribute('data-smart');
           document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
+          if (smart) {
+            activeCat = '';
+            document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
+          }
           applyFilter();
         };
       });
@@ -1658,6 +1662,10 @@
         c.onclick = () => {
           activeCat = c.getAttribute('data-cat');
           document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
+          if (activeCat) {
+            smart = '';
+            document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.remove('active'));
+          }
           applyFilter();
         };
       });
@@ -3009,8 +3017,8 @@
         if (recvEl && chgEl) {
           const recv = Number(recvEl.value) || 0;
           const chg = Math.round((recv - tt.total) * 100) / 100;
-          chgEl.textContent = money(chg);
-          chgEl.className = chg < 0 ? 'neg' : 'ok';
+          chgEl.textContent = money(recvEl.value ? chg : 0);
+          chgEl.className = recvEl.value && chg < 0 ? 'neg' : 'ok';
         }
         linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { cart[Number(b.getAttribute('data-plus'))].qty += 1; paint(); }; });
         linesEl.querySelectorAll('[data-minus]').forEach((b) => { b.onclick = () => { const i = Number(b.getAttribute('data-minus')); cart[i].qty -= 1; if (cart[i].qty <= 0) cart.splice(i, 1); paint(); }; });
@@ -3043,6 +3051,10 @@
         c.onclick = () => {
           smart = c.getAttribute('data-smart');
           document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
+          if (smart) {
+            activeCat = '';
+            document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
+          }
           applyFilter();
         };
       });
@@ -3050,6 +3062,10 @@
         c.onclick = () => {
           activeCat = c.getAttribute('data-cat');
           document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
+          if (activeCat) {
+            smart = '';
+            document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.remove('active'));
+          }
           applyFilter();
         };
       });
