@@ -389,3 +389,8 @@ html[data-theme="dark"] .main{background:#101216}
   .change-box{grid-area:chg; grid-auto-flow:column; justify-content:space-between; justify-items:start; align-items:center; min-width:0; width:100%}
   .change-box b{font-size:18px}
 }
+
+.rowclick{cursor:pointer}
+.rowclick:hover{background:var(--grey)}
+.pane[hidden]{display:none}
+.cnt-input{max-width:110px}

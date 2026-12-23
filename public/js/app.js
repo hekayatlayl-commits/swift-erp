@@ -557,8 +557,22 @@
 
   /* ---------- inventory ---------- */
   async function viewInventory() {
-    const [ov, mv] = await Promise.all([api('/api/reports/overview?days=30'), api('/api/inventory/movements')]);
-    const typeLabel = (ty) => ({ sale: t('sale'), purchase: t('purchase'), opening: t('opening'), adjust: t('manual'), return: t('return') }[ty] || ty);
+    const [ov, mv, stock, trs] = await Promise.all([
+      api('/api/reports/overview?days=30'), api('/api/inventory/movements'),
+      api('/api/inventory/stock'), api('/api/transfers').catch(() => ({ transfers: [] }))
+    ]);
+    const typeLabel = (ty) => ({ sale: t('sale'), purchase: t('purchase'), opening: t('opening'), adjust: 'تسوية جرد', return: t('return'), transfer: 'تحويل' }[ty] || ty);
+    const branchName = (id) => {
+      const b = (S.cfg && S.cfg.branches || []).find((x) => x.id === Number(id));
+      return b ? b.name : ('#' + id);
+    };
+    const ledgerRows = (list) => list.map((m) => `<tr data-ledger="${m.product_id || ''}">
+        <td>${esc(m.product_name || '—')}</td>
+        <td>${esc(typeLabel(m.type))}</td>
+        <td class="num">${esc(m.ref || '—')}</td>
+        <td class="num"><span class="tag ${Number(m.delta) < 0 ? 'red' : 'ok'}">${Number(m.delta) > 0 ? '+' : ''}${esc(m.delta)}</span></td>
+        <td class="muted">${esc(m.user_name || '—')}</td>
+        <td class="muted">${fmtDate(m.created_at)}</td></tr>`).join('');
     const html = `
       <div class="grid g4">
         ${statCard(t('stockValue'), money(ov.stock.value), cur())}
@@ -566,21 +580,154 @@
         ${statCard(t('productsCount'), ov.stock.products, '')}
         ${statCard(t('lowStock'), ov.stock.lowCount, '', ov.stock.lowCount ? 'warn' : 'ok')}
       </div>
-      <div class="grid g2">
-        <div class="card"><h3><i class="ti ti-alert-triangle"></i>${t('lowStock')}</h3>
-          ${ov.lowStock.length ? `<div class="tbl-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('stock')}</th><th>${t('reorder')}</th></tr></thead><tbody>
-          ${ov.lowStock.map((p) => `<tr><td>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</td><td class="num"><span class="tag warn">${esc(p.qty)}</span></td><td class="num">${esc(p.reorder)}</td></tr>`).join('')}
-          </tbody></table></div>` : `<div class="empty">${t('noData')}</div>`}
+      <div class="tabs" id="invTabs">
+        <button class="active" data-tab="stock">أرصدة المخزون</button>
+        <button data-tab="movements">${t('movements')}</button>
+        <button data-tab="transfers">التحويلات</button>
+        <button data-tab="count">تسويات الجرد</button>
+      </div>
+      <div id="invBody">
+        <div class="pane" data-pane="stock">
+          <div class="card">
+            <div class="row" style="margin-bottom:10px">
+              <div class="search"><i class="ti ti-search"></i><input id="stkSearch" placeholder="ابحث بالاسم أو الباركود"></div>
+              <span class="muted">اضغط على أي صنف تشوف حركته ورصيده بالتفصيل</span>
+            </div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>${t('name')}</th><th>الباركود</th><th>${t('stock')}</th><th>${t('reorder')}</th><th>القيمة</th></tr></thead>
+              <tbody id="stkBody">${stock.products.map((p) => `<tr class="rowclick" data-pid="${p.id}">
+                <td>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</td>
+                <td class="num muted">${esc(p.barcode || p.sku || '—')}</td>
+                <td class="num"><span class="tag ${Number(p.branch_qty) <= Number(p.reorder) ? 'warn' : 'ok'}">${esc(p.branch_qty)}</span></td>
+                <td class="num">${esc(p.reorder)}</td>
+                <td class="num">${money(Number(p.branch_qty) * Number(p.cost))}</td></tr>`).join('')}
+              </tbody></table></div>
+          </div>
         </div>
-        <div class="card"><h3><i class="ti ti-arrows-exchange"></i>${t('movements')}</h3>
-          <div class="tbl-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('type')}</th><th>${t('delta')}</th><th>${t('date')}</th></tr></thead><tbody>
-          ${mv.movements.slice(0, 25).map((m) => `<tr><td>${esc(m.product_name || '—')}</td><td>${esc(typeLabel(m.type))}</td>
-            <td class="num"><span class="tag ${Number(m.delta) < 0 ? 'red' : 'ok'}">${Number(m.delta) > 0 ? '+' : ''}${esc(m.delta)}</span></td>
-            <td class="muted">${fmtDate(m.created_at)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}
-          </tbody></table></div>
+        <div class="pane" data-pane="movements" hidden>
+          <div class="card"><h3><i class="ti ti-arrows-exchange"></i>${t('movements')} — مع مصدر كل حركة</h3>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>${t('name')}</th><th>${t('type')}</th><th>المصدر</th><th>${t('delta')}</th><th>المستخدم</th><th>${t('date')}</th></tr></thead>
+              <tbody>${ledgerRows(mv.movements.slice(0, 100)) || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody></table></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="transfers" hidden>
+          <div class="card">
+            <div class="row" style="margin-bottom:10px"><h3 style="margin:0"><i class="ti ti-arrows-transfer-up"></i>التحويلات بين الفروع</h3>
+              <div class="spacer"></div>${can('inventory.write') ? `<button class="btn primary sm" id="newTransfer"><i class="ti ti-plus"></i>تحويل جديد</button>` : ''}</div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>الرقم</th><th>من</th><th>إلى</th><th>${t('items')}</th><th>${t('date')}</th></tr></thead>
+              <tbody>${(trs.transfers || []).map((x) => `<tr><td class="num">${esc(x.number)}</td><td>${esc(x.from_name || '—')}</td>
+                <td>${esc(x.to_name || '—')}</td><td class="num">${x.items_count}</td><td class="muted">${fmtDate(x.created_at)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">لسه مفيش تحويلات بين الفروع</td></tr>`}</tbody></table></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="count" hidden>
+          <div class="card">
+            <h3><i class="ti ti-clipboard-check"></i>تسوية جرد — اكتب الكمية الفعلية اللي عدّيتها</h3>
+            <div class="row" style="margin-bottom:10px">
+              <div class="search"><i class="ti ti-search"></i><input id="cntSearch" placeholder="ابحث عن صنف"></div>
+              <input id="cntReason" placeholder="سبب التسوية (مثال: جرد شهري)" style="max-width:260px">
+            </div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>${t('name')}</th><th>رصيد النظام</th><th>الكمية المعدودة</th><th>الفرق</th><th></th></tr></thead>
+              <tbody id="cntBody">${stock.products.slice(0, 200).map((p) => `<tr data-crow="${p.id}" data-sys="${p.branch_qty}" data-name="${esc(p.name)}">
+                <td>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</td>
+                <td class="num">${esc(p.branch_qty)}</td>
+                <td class="num"><input class="cnt-input" type="number" step="0.001" placeholder="—" style="max-width:110px"></td>
+                <td class="num cnt-diff muted">—</td>
+                <td class="num"><button class="btn sm primary cnt-save" disabled>تسوية</button></td></tr>`).join('')}</tbody></table></div>
+          </div>
         </div>
       </div>`;
-    return { title: t('inventory'), html };
+    const bind = () => {
+      document.querySelectorAll('#invTabs button').forEach((b) => {
+        b.onclick = () => {
+          document.querySelectorAll('#invTabs button').forEach((x) => x.classList.toggle('active', x === b));
+          const tab = b.getAttribute('data-tab');
+          document.querySelectorAll('#invBody .pane').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
+        };
+      });
+      const stkSearch = document.getElementById('stkSearch');
+      if (stkSearch) stkSearch.oninput = () => {
+        const q = stkSearch.value.toLowerCase();
+        document.querySelectorAll('#stkBody tr').forEach((tr) => { tr.hidden = q && !tr.innerText.toLowerCase().includes(q); });
+      };
+      const cntSearch = document.getElementById('cntSearch');
+      if (cntSearch) cntSearch.oninput = () => {
+        const q = cntSearch.value.toLowerCase();
+        document.querySelectorAll('#cntBody tr').forEach((tr) => { tr.hidden = q && !tr.innerText.toLowerCase().includes(q); });
+      };
+      document.querySelectorAll('.cnt-input').forEach((inp) => {
+        inp.oninput = () => {
+          const tr = inp.closest('tr');
+          const sys = Number(tr.getAttribute('data-sys'));
+          const counted = inp.value === '' ? null : Number(inp.value);
+          const diffEl = tr.querySelector('.cnt-diff');
+          const btn = tr.querySelector('.cnt-save');
+          if (counted === null || Number.isNaN(counted)) { diffEl.textContent = '—'; btn.disabled = true; return; }
+          const diff = Math.round((counted - sys) * 1000) / 1000;
+          diffEl.textContent = (diff > 0 ? '+' : '') + diff;
+          diffEl.className = 'num cnt-diff ' + (diff === 0 ? 'muted' : (diff > 0 ? 'ok' : 'neg'));
+          btn.disabled = diff === 0;
+        };
+      });
+      document.querySelectorAll('.cnt-save').forEach((btn) => {
+        btn.onclick = async () => {
+          const tr = btn.closest('tr');
+          const inp = tr.querySelector('.cnt-input');
+          const counted = Number(inp.value);
+          try {
+            await api('/api/inventory/adjust', { method: 'POST', body: { product_id: Number(tr.getAttribute('data-crow')), counted, reason: (document.getElementById('cntReason') || {}).value || '' } });
+            toast('اتسجلت تسوية: ' + tr.getAttribute('data-name'));
+            render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      });
+      document.querySelectorAll('[data-pid]').forEach((tr) => {
+        tr.onclick = async () => {
+          const pid = tr.getAttribute('data-pid');
+          if (!pid) return;
+          openModal('<h2>حركة الصنف</h2><div class="muted">جاري التحميل…</div>');
+          try {
+            const data = await api('/api/inventory/ledger?product_id=' + pid);
+            const p = data.product;
+            const rows = data.movements.map((m) => `<tr><td>${esc(typeLabel(m.type))}</td><td class="num muted">${esc(m.ref || '—')}</td>
+              <td class="num"><span class="tag ${Number(m.delta) < 0 ? 'red' : 'ok'}">${Number(m.delta) > 0 ? '+' : ''}${esc(m.delta)}</span></td>
+              <td class="num">${esc(m.balance)}</td><td class="muted">${fmtDate(m.created_at)}</td></tr>`).join('');
+            openModal(`<h2>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</h2>
+              <div class="row" style="margin-bottom:10px"><span class="tag orange">${esc(p.barcode || p.sku || '')}</span>
+                <span class="muted">الرصيد في الفرع: <b>${esc(data.branch_qty)}</b> ${esc(p.unit || '')}</span></div>
+              <div class="tbl-wrap"><table><thead><tr><th>الحركة</th><th>المصدر</th><th>${t('delta')}</th><th>الرصيد بعدها</th><th>${t('date')}</th></tr></thead>
+              <tbody>${rows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div>
+              <div class="row end" style="margin-top:12px"><button class="btn ghost" id="cancelBtn">${t('close')}</button></div>`);
+            document.getElementById('cancelBtn').onclick = closeModal;
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      });
+      const nt = document.getElementById('newTransfer');
+      if (nt) nt.onclick = () => {
+        const branches = (S.cfg && S.cfg.branches) || [];
+        openModal(`<h2>تحويل مخزون بين الفروع</h2>
+          <form id="trForm">
+            <div class="field"><label>من فرع</label><select name="from_branch">${branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>إلى فرع</label><select name="to_branch">${branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>الصنف</label><select name="product_id">${stock.products.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.branch_qty)})</option>`).join('')}</select></div>
+            <div class="field"><label>الكمية</label><input name="qty" type="number" min="0.001" step="0.001" required></div>
+            <div class="field"><label>ملاحظة</label><input name="note"></div>
+            <div class="row end"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">تحويل</button></div>
+          </form>`);
+        document.getElementById('cancelBtn').onclick = closeModal;
+        document.getElementById('trForm').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const fd = Object.fromEntries(new FormData(ev.target).entries());
+          try {
+            await api('/api/transfers', { method: 'POST', body: { from_branch: Number(fd.from_branch), to_branch: Number(fd.to_branch), note: fd.note, items: [{ product_id: Number(fd.product_id), qty: Number(fd.qty) }] } });
+            closeModal(); toast('اتعمل التحويل'); render();
+          } catch (err) { toast(errMsg(err), true); }
+        };
+      };
+    };
+    return { title: t('inventory'), html, bind };
   }
 
   /* ---------- purchases ---------- */

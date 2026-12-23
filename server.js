@@ -317,6 +317,74 @@ app.get('/api/inventory/movements', requireCap('inventory.read'), wrap(async (re
   res.json({ movements: rows });
 }));
 
+app.get('/api/inventory/stock', requireCap('inventory.read'), wrap(async (req, res) => {
+  const scope = await effectiveBranch(req);
+  const bid = num(req.query.branch_id) || (scope.all ? await defaultBranchId() : scope.id);
+  const { rows } = await db.pool.query(
+    `SELECT p.id, p.name, p.name_en, p.sku, p.barcode, p.unit, p.price::float8, p.cost::float8, p.reorder::float8,
+            coalesce(bs.qty, 0)::float8 AS branch_qty
+     FROM products p
+     LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $1
+     WHERE coalesce(p.type, 'stock') = 'stock'
+     ORDER BY p.name LIMIT 500`,
+    [bid]
+  );
+  res.json({ branch_id: bid, products: rows });
+}));
+
+app.get('/api/inventory/ledger', requireCap('inventory.read'), wrap(async (req, res) => {
+  const pid = num(req.query.product_id);
+  const scope = await effectiveBranch(req);
+  const bid = num(req.query.branch_id) || (scope.all ? await defaultBranchId() : scope.id);
+  const p = (await db.pool.query('SELECT id, name, name_en, sku, barcode, unit, cost::float8, price::float8, reorder::float8 FROM products WHERE id = $1', [pid])).rows[0];
+  if (!p) return res.status(404).json({ error: 'not_found' });
+  const { rows } = await db.pool.query(
+    `SELECT m.id, m.delta::float8, m.type, m.ref, m.note, m.created_at, u.name AS user_name
+     FROM inventory_movements m LEFT JOIN users u ON u.id = m.user_id
+     WHERE m.product_id = $1 ORDER BY m.created_at ASC, m.id ASC LIMIT 500`,
+    [pid]
+  );
+  let bal = 0;
+  const withBal = rows.map((r) => { bal += Number(r.delta); return Object.assign({}, r, { balance: Math.round(bal * 1000) / 1000 }); });
+  withBal.reverse();
+  const bs = await db.pool.query('SELECT qty::float8 FROM branch_stock WHERE branch_id = $1 AND product_id = $2', [bid, pid]);
+  res.json({ product: p, branch_id: bid, branch_qty: bs.rows[0] ? bs.rows[0].qty : 0, movements: withBal });
+}));
+
+app.post('/api/inventory/adjust', requireCap('inventory.write'), wrap(async (req, res) => {
+  const pid = num(req.body.product_id);
+  const scope = await effectiveBranch(req);
+  const bid = num(req.body.branch_id) || (scope.all ? await defaultBranchId() : scope.id);
+  const counted = Number(req.body.counted);
+  const reason = String(req.body.reason || '').slice(0, 200);
+  if (!pid || !bid || Number.isNaN(counted)) return res.status(400).json({ error: 'invalid_adjustment' });
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const cur = await client.query('SELECT coalesce(qty,0)::float8 AS qty FROM branch_stock WHERE branch_id = $1 AND product_id = $2 FOR UPDATE', [bid, pid]);
+    const before = cur.rows[0] ? Number(cur.rows[0].qty) : 0;
+    const delta = Math.round((counted - before) * 1000) / 1000;
+    if (delta === 0) { await client.query('ROLLBACK'); return res.json({ delta: 0, before, after: before }); }
+    await client.query(
+      `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+       ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = EXCLUDED.qty`,
+      [bid, pid, counted]
+    );
+    await client.query('UPDATE products SET qty = greatest(0, products.qty + $1) WHERE id = $2', [delta, pid]);
+    await client.query(
+      `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'adjust',$3,$4,$5)`,
+      [pid, delta, 'جرد', reason || 'تسوية جرد', req.user.id]
+    );
+    await client.query('COMMIT');
+    res.json({ delta, before, after: counted });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 /* ---------------- customers & suppliers ---------------- */
 
 app.get('/api/customers', requireCap('customers.read'), wrap(async (req, res) => {
