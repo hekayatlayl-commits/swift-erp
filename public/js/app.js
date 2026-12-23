@@ -3230,8 +3230,12 @@
   }
 
   async function viewReturnsV5() {
-    const list = await api('/api/sales');
+    const [list, rets] = await Promise.all([api('/api/sales'), api('/api/returns')]);
     const voids = list.sales.filter((x) => x.status === 'void');
+    const retRows = (rets.returns || []).map((r) => `<tr><td class="num">${esc(r.number)}</td>
+      <td class="num">${esc(r.sale_number)}</td><td class="muted">${fmtDate(r.created_at)}</td>
+      <td>${esc(r.customer_name || t('walkIn'))}</td><td class="num">${money(r.total)}</td>
+      <td>${esc(r.reason || '')}</td><td><span class="tag">${esc(r.method === 'card' ? t('card') : t('cash'))}</span></td></tr>`).join('');
     const rows = voids.map((x) => `<tr><td class="num">${esc(x.number)}</td><td class="muted">${fmtDate(x.created_at)}</td>
       <td>${esc(x.customer_name || t('walkIn'))}</td><td class="num">${money(x.total)}</td>
       <td><span class="tag red">${t('void')}</span></td></tr>`).join('');
@@ -3245,9 +3249,12 @@
         </div>
         <div id="rcResult" style="margin-top:12px"></div>
       </div>
-      <div class="card"><h3><i class="ti ti-list"></i>المرتجعات السابقة</h3>
+      <div class="card"><h3><i class="ti ti-list"></i>المرتجعات المسجلة</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('sales')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('description')}</th><th>${t('payment')}</th></tr></thead>
+        <tbody>${retRows || `<tr><td colspan="7" class="empty">مفيش مرتجعات في الفترة دي</td></tr>`}</tbody></table></div></div>
+      <div class="card"><h3><i class="ti ti-ban"></i>${t('void')}</h3>
         <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('statusCol')}</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="5" class="empty">مفيش مرتجعات في الفترة دي</td></tr>`}</tbody></table></div></div>`;
+        <tbody>${rows || `<tr><td colspan="5" class="empty">مفيش فواتير ملغية</td></tr>`}</tbody></table></div></div>`;
     const bind = () => {
       const run = async () => {
         const q = document.getElementById('rcSearch').value.trim();
@@ -3259,8 +3266,15 @@
           <div><b>${esc(found.number)}</b><div class="muted">${fmtDate(found.created_at)} · ${esc(found.customer_name || t('walkIn'))}</div></div>
           <div class="spacer"></div>
           <div class="num"><b>${money(found.total)}</b> ${esc(cur())}</div>
-          ${found.status === 'void' ? `<span class="tag red">${t('void')}</span>` : `<button class="btn danger sm" id="refundBtn">استرداد كامل</button>`}
+          ${found.status === 'void' ? `<span class="tag red">${t('void')}</span>` : `<button class="btn sm" id="partialBtn">مرتجع جزئي</button><button class="btn danger sm" id="refundBtn">استرداد كامل</button>`}
         </div>`;
+        const pb = document.getElementById('partialBtn');
+        if (pb) pb.onclick = async () => {
+          try {
+            const out = await api('/api/sales/' + found.id);
+            showReturnForm(out.sale, out.items);
+          } catch (err) { toast(errMsg(err), true); }
+        };
         const rb = document.getElementById('refundBtn');
         if (rb) rb.onclick = async () => {
           if (!confirm('استرداد الفاتورة بالكامل؟')) return;
