@@ -3624,6 +3624,7 @@
           ${editable ? `<button class="btn primary sm" id="plGen"><i class="ti ti-calculator"></i>${t('generate')}</button>` : ''}
           ${d.run && d.run.status === 'draft' ? `<button class="btn primary sm" id="plApprove"><i class="ti ti-check"></i>${t('approvePayroll')}</button>` : ''}
           ${d.run && d.run.status === 'approved' ? `<button class="btn primary sm" id="plPay"><i class="ti ti-cash"></i>${t('payPayroll')}</button>` : ''}
+          ${d.run ? `<a class="btn ghost sm" href="/api/payroll/${d.run.id}/export" download><i class="ti ti-download"></i>${t('export')}</a>` : ''}
         </div>
         <div class="muted" style="font-size:12px;margin-top:6px">${t('payrollNote')}</div>
       </div>
@@ -4054,8 +4055,10 @@
         ${statCard(t('hours'), Number((d.summary || []).reduce((x, r) => x + Number(r.hours || 0), 0)).toLocaleString('en-US', { maximumFractionDigits: 1 }), '')}
         ${statCard(t('lateDays'), (d.summary || []).reduce((x, r) => x + Number(r.late_days || 0), 0), '', 'warn')}
       </div>
-      <div class="card"><div class="row" style="align-items:end;gap:8px">
+      <div class="card"><div class="row" style="align-items:end;gap:8px;flex-wrap:wrap">
         <div class="field" style="margin:0"><label>${t('periodLabel')}</label><input type="month" id="attMonth" value="${d.month}"></div>
+        <div class="spacer"></div>
+        <a class="btn ghost sm" href="/api/attendance/export?month=${d.month}" download><i class="ti ti-download"></i>${t('export')}</a>
       </div></div>
       <div class="card"><h3><i class="ti ti-clock-hour-4"></i>${t('todayStatus')}</h3>
         <div class="tbl-wrap"><table>

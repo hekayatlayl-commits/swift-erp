@@ -2175,6 +2175,42 @@ app.get('/api/attendance', requireCap('users.manage'), wrap(async (req, res) => 
   res.json({ month, rows, summary, today });
 }));
 
+const csvCell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+const toCsv = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+
+app.get('/api/attendance/export', requireCap('users.manage'), wrap(async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? req.query.month : new Date().toISOString().slice(0, 7);
+  const { rows } = await db.pool.query(
+    `SELECT a.work_date, e.name, e.position, a.check_in, a.check_out,
+            round(extract(epoch FROM (a.check_out - a.check_in)) / 3600.0, 2)::float8 AS hours, a.note
+     FROM attendance a JOIN employees e ON e.id = a.employee_id
+     WHERE to_char(a.work_date, 'YYYY-MM') = $1 ORDER BY a.work_date DESC, e.name`,
+    [month]
+  );
+  const out = [['التاريخ', 'الموظف', 'الوظيفة', 'الحضور', 'الانصراف', 'الساعات', 'ملاحظة']];
+  for (const r of rows) {
+    const t = (v) => (v ? new Date(v).toISOString().slice(11, 16) : '');
+    out.push([String(r.work_date).slice(0, 10), r.name, r.position || '', t(r.check_in), t(r.check_out), r.hours || 0, r.note || '']);
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="attendance-${month}.csv"`);
+  res.send(toCsv(out));
+}));
+
+app.get('/api/payroll/:id/export', requireCap('users.manage'), wrap(async (req, res) => {
+  const { rows: runs } = await db.pool.query('SELECT * FROM payroll_runs WHERE id = $1', [req.params.id]);
+  const run = runs[0];
+  if (!run) return res.status(404).json({ error: 'not_found' });
+  const { rows } = await db.pool.query('SELECT * FROM payroll_lines WHERE run_id = $1 ORDER BY name', [run.id]);
+  const out = [['الفترة', run.period], [], ['الموظف', 'الوظيفة', 'الراتب', 'العمولة', 'إضافات', 'خصومات', 'الصافي']];
+  for (const l of rows) out.push([l.name, l.position || '', l.base, l.commission, l.bonus, l.deduction, l.net]);
+  out.push([]);
+  out.push(['الإجمالي', '', '', '', '', '', run.total]);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="payroll-${run.period}.csv"`);
+  res.send(toCsv(out));
+}));
+
 app.post('/api/attendance/check-in', requireCap('users.manage'), wrap(async (req, res) => {
   const employeeId = num(req.body.employee_id);
   if (!employeeId) return res.status(400).json({ error: 'employee_required' });
