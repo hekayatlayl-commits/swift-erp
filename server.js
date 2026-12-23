@@ -137,6 +137,14 @@ app.get('/api/auth/me', wrap(async (req, res) => {
 
 /* ---------------- settings ---------------- */
 
+app.get('/api/version', (req, res) => {
+  res.json({
+    commit: process.env.RENDER_GIT_COMMIT || 'dev',
+    started: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    uptime: Math.round(process.uptime())
+  });
+});
+
 app.get('/api/public/config', wrap(async (req, res) => {
   const tenant = db.currentTenant();
   const s = await cached(`settings:${tenant}`, 10000, () => db.getSettings());
