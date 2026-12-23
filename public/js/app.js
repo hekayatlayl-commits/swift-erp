@@ -289,6 +289,7 @@
                 <span class="role-chip">${esc(role)}</span>
                 <button class="icon" id="langBtn" title="${t('language')}"><i class="ti ti-language"></i></button>
                 <button class="icon" id="themeBtn" title="theme"><i class="ti ti-${state.theme === 'dark' ? 'sun' : 'moon'}"></i></button>
+                <a class="icon" href="/store" title="${t('store')}"><i class="ti ti-shopping-bag"></i></a>
                 <a class="icon" href="/${state.lang}" title="site"><i class="ti ti-world"></i></a>
                 <button class="icon" id="logoutBtn" title="${t('logout')}"><i class="ti ti-logout"></i></button>
               </div>

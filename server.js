@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const db = require('./lib/db');
 const { hashPassword, verifyPassword, makeToken, readToken, can } = require('./lib/auth');
 const site = require('./lib/site');
+const store = require('./lib/store');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -1989,6 +1990,110 @@ app.get('/:lang(ar|en)', wrap(async (req, res) => {
   const settings = await db.asTenant('real', () => db.getSettings());
   res.append('Set-Cookie', `lang=${lang}; Path=/; SameSite=Lax; Max-Age=31536000`);
   res.type('html').send(site.page(lang, settings));
+}));
+
+/* ---------------- public storefront ---------------- */
+
+async function storeProducts() {
+  const { rows } = await db.pool.query(
+    `SELECT p.id, p.name, p.name_en, p.price::float8, p.qty::float8, p.image_url, p.unit,
+            c.name AS category
+     FROM products p LEFT JOIN categories c ON c.id = p.category_id
+     WHERE p.active = true AND coalesce(p.web_visible, true) = true AND p.type <> 'service'
+     ORDER BY c.name NULLS LAST, p.name`
+  );
+  return rows;
+}
+
+app.get(['/store', '/store/:lang'], wrap(async (req, res) => {
+  const lang = req.params.lang === 'en' ? 'en' : 'ar';
+  const settings = await db.getSettings();
+  const products = await storeProducts();
+  res.type('html').send(store.page(lang, settings, products));
+}));
+
+app.get('/api/store/products', wrap(async (req, res) => {
+  res.json({ products: await storeProducts() });
+}));
+
+app.post('/api/store/checkout', wrap(async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items.filter((i) => num(i.qty) > 0) : [];
+  if (!items.length) return res.status(400).json({ error: 'items_required' });
+  const customer = req.body.customer || {};
+  const name = String(customer.name || '').trim().slice(0, 120);
+  const phone = String(customer.phone || '').trim().slice(0, 40);
+  if (!name || !phone) return res.status(400).json({ error: 'customer_required' });
+  const settings = await db.getSettings();
+  const taxRate = num(settings.tax_rate);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const prepared = [];
+    for (const it of items) {
+      const qty = num(it.qty);
+      if (qty <= 0) continue;
+      const { rows } = await client.query('SELECT id, name, price, cost, qty FROM products WHERE id = $1 FOR UPDATE', [num(it.product_id)]);
+      const p = rows[0];
+      if (!p) throw Object.assign(new Error('product_not_found'), { status: 400 });
+      if (num(p.qty) < qty) throw Object.assign(new Error('insufficient_stock'), { status: 400, detail: p.name });
+      prepared.push({ product_id: p.id, name: p.name, qty, price: num(p.price), cost: num(p.cost), total: round2(num(p.price) * qty) });
+    }
+    if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
+    const subtotal = round2(prepared.reduce((x, it) => x + it.total, 0));
+    const tax = round2(subtotal * taxRate / 100);
+    const total = round2(subtotal + tax);
+    const branch = await defaultBranchId();
+    const existing = await client.query('SELECT id FROM customers WHERE phone = $1 ORDER BY id LIMIT 1', [phone]);
+    let customerId;
+    if (existing.rows[0]) {
+      customerId = existing.rows[0].id;
+      await client.query('UPDATE customers SET name = $1, address = coalesce(nullif($2,\'\'), address) WHERE id = $3', [name, String(customer.address || ''), customerId]);
+    } else {
+      const ins = await client.query('INSERT INTO customers (name, phone, address) VALUES ($1,$2,$3) RETURNING id', [name, phone, String(customer.address || '')]);
+      customerId = ins.rows[0].id;
+    }
+    const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
+    const number = `WEB-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    const note = ['طلب متجر إلكتروني', customer.address ? 'العنوان: ' + customer.address : '', customer.note ? 'ملاحظات: ' + customer.note : ''].filter(Boolean).join(' — ');
+    const sale = await client.query(
+      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping)
+       VALUES ($1,$2,NULL,$3,0,$4,$5,0,0,'credit','completed',$6,$7,0) RETURNING *`,
+      [number, customerId, subtotal, tax, total, note, branch]
+    );
+    let cogs = 0;
+    for (const it of prepared) {
+      await client.query(
+        'INSERT INTO sale_items (sale_id, product_id, name, qty, price, cost, total) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [sale.rows[0].id, it.product_id, it.name, it.qty, it.price, it.cost, it.total]
+      );
+      cogs += it.cost * it.qty;
+      await client.query('UPDATE products SET qty = qty - $1 WHERE id = $2', [it.qty, it.product_id]);
+      if (branch) {
+        await client.query(
+          `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+           ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty - $3`,
+          [branch, it.product_id, it.qty]
+        );
+      }
+      await client.query(
+        `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'sale',$3,'بيع أونلاين',NULL)`,
+        [it.product_id, -it.qty, number]
+      );
+    }
+    await client.query('INSERT INTO sale_payments (sale_id, method, amount) VALUES ($1,$2,$3)', [sale.rows[0].id, 'credit', total]);
+    await client.query('UPDATE customers SET balance = balance + $1 WHERE id = $2', [total, customerId]);
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `طلب متجر ${number}`, source: 'sale', ref: number,
+      branchId: branch, userId: null, lines: db.accounting.saleLines(sale.rows[0], cogs)
+    });
+    await client.query('COMMIT');
+    res.json({ order: number, total, customer: name });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }));
 
 app.get(['/app', '/app/*'], (req, res) => {
