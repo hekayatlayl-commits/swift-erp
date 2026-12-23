@@ -2258,7 +2258,7 @@ app.post('/api/accounting/rebuild', requireCap('settings.manage'), wrap(async (r
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
-    const out = await db.accounting.rebuild(client);
+    const out = await db.accounting.rebuild(client, { opening: db.currentTenant() === 'demo' });
     await client.query('COMMIT');
     res.json({ ok: true, ...out });
   } catch (err) {
