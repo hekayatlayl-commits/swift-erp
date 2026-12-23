@@ -2770,7 +2770,8 @@
         const cashEl = document.getElementById('payCash');
         cashEl.value = String(Math.min(recv || tt.total, tt.total).toFixed(2));
         paint();
-        toast('الباقي: ' + money(Math.round((recv - tt.total) * 100) / 100) + ' ' + cur());
+        const chg = Math.round((recv - tt.total) * 100) / 100;
+        toast(chg < 0 ? 'المبلغ ناقص: ' + money(Math.abs(chg)) + ' ' + cur() : 'الباقي: ' + money(chg) + ' ' + cur());
       };
 
       const holdCart = () => {
@@ -3158,7 +3159,10 @@
         const m = big ? String(big.innerText).match(/[\d,]+\.\d{2}/) : null;
         out.textContent = m ? m[0] : '';
         const n = document.getElementById('cartCountBar');
-        if (n) n.textContent = String(document.querySelectorAll('#cartLines .cart-line').length);
+        if (n) {
+          const units = Array.from(document.querySelectorAll('#cartLines .cart-line .qty b')).reduce((a, el) => a + (Number(el.textContent) || 0), 0);
+          n.textContent = String(units);
+        }
       };
       if (totalsEl) new MutationObserver(sync).observe(totalsEl, { childList: true, subtree: true, characterData: true });
       sync();
