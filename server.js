@@ -1760,16 +1760,35 @@ async function payrollPreview(period) {
        FROM sales WHERE status = 'completed'
          AND created_at::date >= $1::date AND created_at::date < ($1::date + interval '1 month')
        GROUP BY user_id
+     ), att AS (
+       SELECT employee_id,
+              count(*) FILTER (WHERE check_in IS NOT NULL)::int AS attended,
+              count(*) FILTER (WHERE note = 'تأخير')::int AS late_days
+       FROM attendance
+       WHERE work_date >= $1::date AND work_date < ($1::date + interval '1 month')
+       GROUP BY employee_id
+     ), wd AS (
+       SELECT count(*)::int AS workdays FROM generate_series($1::date, ($1::date + interval '1 month' - interval '1 day')::date, interval '1 day') d
+       WHERE extract(isodow from d) < 6
      )
      SELECT e.id AS employee_id, e.name, e.position, e.salary::float8 AS base,
             round((coalesce(s.sales, 0) * e.commission_percent / 100.0)::numeric, 2)::float8 AS commission,
             coalesce(s.sales, 0)::float8 AS sales, coalesce(s.invoices, 0) AS invoices,
-            e.commission_percent::float8 AS commission_percent
+            e.commission_percent::float8 AS commission_percent,
+            coalesce(att.attended, 0) AS attended_days,
+            coalesce(att.late_days, 0) AS late_days,
+            (SELECT workdays FROM wd) AS workdays,
+            greatest((SELECT workdays FROM wd) - coalesce(att.attended, 0), 0) AS absence_days
      FROM employees e LEFT JOIN s ON s.user_id = e.user_id
+     LEFT JOIN att ON att.employee_id = e.id
      WHERE e.active = true ORDER BY e.name`,
     [from]
   );
-  return rows.map((r) => ({ ...r, bonus: 0, deduction: 0, net: round2(r.base + r.commission) }));
+  return rows.map((r) => {
+    const daily = num(r.base) / 30;
+    const autoDeduction = round2(daily * num(r.absence_days));
+    return { ...r, bonus: 0, deduction: autoDeduction, auto_deduction: autoDeduction, net: round2(num(r.base) + num(r.commission) - autoDeduction) };
+  });
 }
 
 app.get('/api/payroll', requireCap('users.manage'), wrap(async (req, res) => {
