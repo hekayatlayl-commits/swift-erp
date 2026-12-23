@@ -2047,6 +2047,86 @@ app.get('/:lang(ar|en)', wrap(async (req, res) => {
   res.type('html').send(site.page(lang, settings));
 }));
 
+/* ---------------- supplier payments ---------------- */
+
+app.get('/api/payables', requireCap('suppliers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT s.id, s.name, s.phone,
+       coalesce((SELECT sum(p.total - p.paid) FROM purchases p WHERE p.supplier_id = s.id AND p.status = 'received'), 0)::float8 AS due,
+       (SELECT count(*)::int FROM purchases p WHERE p.supplier_id = s.id AND p.status = 'received') AS orders,
+       coalesce((SELECT sum(sp.amount) FROM supplier_payments sp WHERE sp.supplier_id = s.id), 0)::float8 AS paid_total,
+       (SELECT max(sp.created_at) FROM supplier_payments sp WHERE sp.supplier_id = s.id) AS last_payment
+     FROM suppliers s ORDER BY due DESC, s.name`
+  );
+  const totals = {
+    due: round2(rows.reduce((x, r) => x + r.due, 0)),
+    suppliers: rows.filter((r) => r.due > 0.004).length,
+    paid: round2(rows.reduce((x, r) => x + r.paid_total, 0))
+  };
+  res.json({ suppliers: rows, totals });
+}));
+
+app.get('/api/payables/payments', requireCap('suppliers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT sp.*, s.name AS supplier_name, u.name AS user_name
+     FROM supplier_payments sp LEFT JOIN suppliers s ON s.id = sp.supplier_id
+     LEFT JOIN users u ON u.id = sp.user_id ORDER BY sp.id DESC LIMIT 100`
+  );
+  res.json({ payments: rows });
+}));
+
+app.post('/api/payables/:id/pay', requireCap('suppliers.write'), wrap(async (req, res) => {
+  const amount = round2(num(req.body.amount));
+  if (!(amount > 0)) return res.status(400).json({ error: 'amount_required' });
+  const method = req.body.method === 'card' ? 'card' : 'cash';
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT id, name FROM suppliers WHERE id = $1', [req.params.id]);
+    const supplier = rows[0];
+    if (!supplier) throw Object.assign(new Error('not_found'), { status: 404 });
+    const due = await client.query(
+      `SELECT coalesce(sum(total - paid), 0)::float8 AS due FROM purchases WHERE supplier_id = $1 AND status = 'received'`,
+      [supplier.id]
+    );
+    const dueAmount = round2(num(due.rows[0].due));
+    if (amount > dueAmount + 0.004) throw Object.assign(new Error('amount_exceeds_balance'), { status: 400 });
+    // allocate the payment to the oldest unpaid purchase orders first
+    let left = amount;
+    const open = await client.query(
+      `SELECT id, total::float8, paid::float8 FROM purchases
+       WHERE supplier_id = $1 AND status = 'received' AND total - paid > 0.004
+       ORDER BY created_at, id`,
+      [supplier.id]
+    );
+    for (const po of open.rows) {
+      if (left <= 0.004) break;
+      const take = Math.min(left, round2(po.total - po.paid));
+      await client.query('UPDATE purchases SET paid = paid + $1 WHERE id = $2', [take, po.id]);
+      left = round2(left - take);
+    }
+    const payment = await client.query(
+      'INSERT INTO supplier_payments (supplier_id, amount, method, note, user_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [supplier.id, amount, method, req.body.note || null, req.user.id]
+    );
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `سداد للمورد ${supplier.name}`, source: 'supplier_payment', ref: String(payment.rows[0].id),
+      userId: req.user.id,
+      lines: [
+        { code: '2100', debit: amount, memo: supplier.name },
+        { code: method === 'card' ? '1110' : '1100', credit: amount, memo: 'سداد مورد' }
+      ]
+    });
+    await client.query('COMMIT');
+    res.json({ payment: payment.rows[0], due: round2(dueAmount - amount) });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 /* ---------------- receivables & collections ---------------- */
 
 app.get('/api/receivables', requireCap('customers.read'), wrap(async (req, res) => {
