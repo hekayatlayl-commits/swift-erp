@@ -3174,6 +3174,15 @@
       };
       const pay = () => {
         if (!cart.length) return toast(t('emptyCart'), true);
+        const recvEl2 = document.getElementById('posReceived');
+        const recvTyped = Number((recvEl2 || {}).value) || 0;
+        const anySplit = ['payCash', 'payCard', 'payCredit'].some((id) => Number((document.getElementById(id) || {}).value) > 0);
+        if (recvTyped > 0 && !anySplit) {
+          const tt0 = totals();
+          const cashBox = document.getElementById('payCash');
+          if (cashBox) cashBox.value = String(Math.min(recvTyped, tt0.total));
+          paint();
+        }
         const tt = totals();
         if (tt.remaining > 0.01) {
           const box = document.getElementById('payCredit');
