@@ -2190,7 +2190,7 @@ app.get('/api/attendance/export', requireCap('users.manage'), wrap(async (req, r
   const out = [['التاريخ', 'الموظف', 'الوظيفة', 'الحضور', 'الانصراف', 'الساعات', 'ملاحظة']];
   for (const r of rows) {
     const t = (v) => (v ? new Date(v).toISOString().slice(11, 16) : '');
-    out.push([String(r.work_date).slice(0, 10), r.name, r.position || '', t(r.check_in), t(r.check_out), r.hours || 0, r.note || '']);
+    out.push([(r.work_date instanceof Date ? r.work_date.toISOString().slice(0, 10) : String(r.work_date).slice(0, 10)), r.name, r.position || '', t(r.check_in), t(r.check_out), r.hours || 0, r.note || '']);
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="attendance-${month}.csv"`);
