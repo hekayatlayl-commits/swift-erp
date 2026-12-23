@@ -2846,7 +2846,7 @@
           items: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price })),
           discount: tt.disc, shipping: tt.ship,
           customer_id: document.getElementById('posCustomer').value || null,
-          payments, paid: tt.cash + tt.card,
+          payments, paid: tt.cash + tt.card, tendered: recvNow,
           payment_method: payments.length ? payments[0].method : 'cash',
           note: approval ? 'موافقة: ' + approval : null
         };

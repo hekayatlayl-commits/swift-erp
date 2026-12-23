@@ -647,7 +647,8 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     const customerId = req.body.customer_id ? num(req.body.customer_id) : null;
     const creditPart = round2(Math.max(0, total - paid));
     if (creditPart > 0 && !customerId) throw Object.assign(new Error('customer_required_for_credit'), { status: 400 });
-    const change = method === 'cash' || method === 'mixed' ? Math.max(0, round2(paid - total)) : 0;
+    const tendered = num(req.body.tendered, 0);
+    const change = method === 'cash' || method === 'mixed' ? Math.max(0, round2((tendered > 0 ? tendered : paid) - total)) : 0;
     const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
     const number = `INV-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
     const scope = await effectiveBranch(req);
