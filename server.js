@@ -2038,7 +2038,7 @@ app.get('/api/accounting/trial-balance', requireCap('accounting.read'), wrap(asy
 app.get('/api/accounting/pnl', requireCap('accounting.read'), wrap(async (req, res) => {
   const b = dateBounds(req.query.from, req.query.to);
   const { rows } = await db.pool.query(
-    `SELECT a.code, a.name, a.name_en, a.type,
+    `SELECT a.code, a.name, coalesce(a.name_en, a.name) AS name_en, a.type,
        coalesce(sum(l.debit), 0)::float8 AS debit, coalesce(sum(l.credit), 0)::float8 AS credit
      FROM journal_lines l
      JOIN journal_entries e ON e.id = l.entry_id
@@ -2064,7 +2064,7 @@ app.get('/api/accounting/pnl', requireCap('accounting.read'), wrap(async (req, r
 app.get('/api/accounting/balance-sheet', requireCap('accounting.read'), wrap(async (req, res) => {
   const b = dateBounds(req.query.as_of || req.query.to, null);
   const { rows } = await db.pool.query(
-    `SELECT a.code, a.name, a.name_en, a.type,
+    `SELECT a.code, a.name, coalesce(a.name_en, a.name) AS name_en, a.type,
        coalesce(sum(l.debit), 0)::float8 AS debit, coalesce(sum(l.credit), 0)::float8 AS credit
      FROM journal_lines l
      JOIN journal_entries e ON e.id = l.entry_id
@@ -2109,7 +2109,8 @@ app.get('/api/accounting/journal', requireCap('accounting.read'), wrap(async (re
   let lines = [];
   if (ids.length) {
     const r = await db.pool.query(
-      `SELECT l.*, a.code, a.name AS account_name FROM journal_lines l JOIN accounts a ON a.id = l.account_id
+      `SELECT l.*, a.code, a.name AS account_name, coalesce(a.name_en, a.name) AS account_name_en
+       FROM journal_lines l JOIN accounts a ON a.id = l.account_id
        WHERE l.entry_id = ANY($1::int[]) ORDER BY l.id`,
       [ids]
     );
