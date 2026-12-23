@@ -1651,10 +1651,8 @@
         c.onclick = () => {
           smart = c.getAttribute('data-smart');
           document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
-          if (smart) {
-            activeCat = '';
-            document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
-          }
+          activeCat = '';
+          document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
           applyFilter();
         };
       });
@@ -3051,10 +3049,8 @@
         c.onclick = () => {
           smart = c.getAttribute('data-smart');
           document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
-          if (smart) {
-            activeCat = '';
-            document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
-          }
+          activeCat = '';
+          document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.remove('active'));
           applyFilter();
         };
       });
