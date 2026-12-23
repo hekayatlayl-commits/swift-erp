@@ -957,6 +957,22 @@ app.post('/api/session/branch', requireAuth, wrap(async (req, res) => {
   res.json({ ok: true, branch: value });
 }));
 
+app.get('/api/pos/chips', requireCap('sales.read'), wrap(async (req, res) => {
+  const scope = await effectiveBranch(req);
+  const bid = scope.all ? null : scope.id;
+  const q = async (order) => (await db.pool.query(
+    `SELECT p.id, SUM(si.qty)::float8 AS qty, SUM(si.total)::float8 AS revenue
+     FROM sale_items si
+     JOIN sales s ON s.id = si.sale_id AND s.status = 'completed' AND s.created_at >= now() - interval '30 days'
+     JOIN products p ON p.id = si.product_id
+     WHERE ($1::int IS NULL OR s.branch_id = $1::int)
+     GROUP BY p.id ORDER BY ${order} DESC LIMIT 12`,
+    [bid]
+  )).rows;
+  const [quick, best] = await Promise.all([q('SUM(si.qty)'), q('SUM(si.total)')]);
+  res.json({ quick: quick.map((r) => r.id), best: best.map((r) => r.id) });
+}));
+
 app.get('/api/branches', requireAuth, wrap(async (req, res) => {
   const { rows } = await db.pool.query(
     `SELECT b.*, coalesce(sum(bs.qty), 0)::float8 AS units,

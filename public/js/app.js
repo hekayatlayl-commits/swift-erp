@@ -276,7 +276,7 @@
             <div class="top-right">
               <button class="icon" id="bellBtn" title="إشعارات"><i class="ti ti-bell"></i></button>
               <div class="top-extra" id="topExtra">
-                <span class="ws-chip"><i class="ti ti-building-warehouse"></i>${esc((state.cfg && state.cfg.branch && state.cfg.branch.name) || 'الفرع الرئيسي')}</span>
+                <span class="ws-chip"><i class="ti ti-building-warehouse"></i>مخزن ${esc((state.cfg && state.cfg.branch && state.cfg.branch.name) || 'الفرع الرئيسي')}</span>
                 ${state.cfg && state.cfg.shift ? `<span class="ws-chip"><i class="ti ti-clock-hour-4"></i>وردية #${state.cfg.shift}</span>` : ''}
                 ${state.cfg && state.cfg.branches && state.cfg.branches.length ? `<select id="branchSwitch" class="branch-switch" title="تبديل الفرع">
                   ${state.cfg.branches.map((b) => `<option value="${b.id}" ${state.cfg.branch && state.cfg.branch.id === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
@@ -1283,12 +1283,16 @@
             <div class="search"><i class="ti ti-search"></i><input id="posSearch" placeholder="${t('search')}"></div>
             <input id="posBarcode" placeholder="${t('barcode')}" style="max-width:190px">
           </div>
+          <div class="chips smart-chips" id="posSmart">
+            <button class="chip active" data-smart="">الكل</button>
+            <button class="chip" data-smart="quick"><i class="ti ti-bolt"></i> السريعة</button>
+            <button class="chip" data-smart="best"><i class="ti ti-flame"></i> الأكثر مبيعًا</button>
+          </div>
           <div class="chips" id="posCats">
-            <button class="chip active" data-cat="">${t('all')}</button>
             ${cats.map((c) => `<button class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
           </div>
           <div class="pos-grid" id="posGrid">
-            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}">
+            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}" data-quick="${quickSet.has(p.id) ? 1 : 0}" data-best="${bestSet.has(p.id) ? 1 : 0}">
               <span class="pimg">${productImage(p)}</span>
               <strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong>
               <span class="pp">${money(p.price)}</span>
@@ -1376,21 +1380,35 @@
       grid.querySelectorAll('[data-add]').forEach((b) => {
         b.onclick = () => { const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add'))); if (p) addProduct(p); };
       });
+      let smart = '';
+      const applyFilter = () => {
+        const q = (document.getElementById('posSearch').value || '').toLowerCase();
+        grid.querySelectorAll('[data-add]').forEach((b) => {
+          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
+          const hay = ((p.name || '') + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
+          let show = true;
+          if (activeCat && b.getAttribute('data-cat') !== activeCat) show = false;
+          if (smart === 'quick' && b.getAttribute('data-quick') !== '1') show = false;
+          if (smart === 'best' && b.getAttribute('data-best') !== '1') show = false;
+          if (q && !hay.includes(q)) show = false;
+          b.hidden = !show;
+        });
+      };
+      document.querySelectorAll('#posSmart .chip').forEach((c) => {
+        c.onclick = () => {
+          smart = c.getAttribute('data-smart');
+          document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
+          applyFilter();
+        };
+      });
       document.querySelectorAll('#posCats .chip').forEach((c) => {
         c.onclick = () => {
           activeCat = c.getAttribute('data-cat');
           document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
-          grid.querySelectorAll('[data-add]').forEach((b) => { b.hidden = activeCat && b.getAttribute('data-cat') !== activeCat; });
+          applyFilter();
         };
       });
-      document.getElementById('posSearch').oninput = (ev) => {
-        const q = ev.target.value.toLowerCase();
-        grid.querySelectorAll('[data-add]').forEach((b) => {
-          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
-          const hay = (p.name + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
-          b.hidden = (activeCat && b.getAttribute('data-cat') !== activeCat) || (q && !hay.includes(q));
-        });
-      };
+      document.getElementById('posSearch').oninput = applyFilter;
       const bc = document.getElementById('posBarcode');
       bc.onkeydown = async (ev) => {
         if (ev.key !== 'Enter') return;
@@ -2433,7 +2451,11 @@
   /* ================= v5 cashier: split payments, hotkeys, live drawer, approvals ================= */
 
   async function viewPOSV5() {
-    const [prods, custs, cash] = await Promise.all([api('/api/products'), api('/api/customers'), api('/api/reports/cash')]);
+    const [prods, custs, cash, chipData] = await Promise.all([
+      api('/api/products'), api('/api/customers'), api('/api/reports/cash'), api('/api/pos/chips').catch(() => ({ quick: [], best: [] }))
+    ]);
+    const quickSet = new Set(chipData.quick || []);
+    const bestSet = new Set(chipData.best || []);
     const cats = [];
     prods.products.forEach((p) => { if (p.category_name && !cats.includes(p.category_name)) cats.push(p.category_name); });
     const cart = [];
@@ -2453,12 +2475,16 @@
             <div class="search"><i class="ti ti-search"></i><input id="posSearch" placeholder="امسح أو اكتب صنف للبيع (F2)"></div>
             <input id="posBarcode" placeholder="${t('barcode')} (F3)" style="max-width:200px">
           </div>
+          <div class="chips smart-chips" id="posSmart">
+            <button class="chip active" data-smart="">الكل</button>
+            <button class="chip" data-smart="quick"><i class="ti ti-bolt"></i> السريعة</button>
+            <button class="chip" data-smart="best"><i class="ti ti-flame"></i> الأكثر مبيعًا</button>
+          </div>
           <div class="chips" id="posCats">
-            <button class="chip active" data-cat="">${t('all')}</button>
             ${cats.map((c) => `<button class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
           </div>
           <div class="pos-grid" id="posGrid">
-            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}">
+            ${prods.products.map((p) => `<button class="pcard" data-add="${p.id}" data-cat="${esc(p.category_name || '')}" data-quick="${quickSet.has(p.id) ? 1 : 0}" data-best="${bestSet.has(p.id) ? 1 : 0}">
               <span class="pimg">${productImage(p)}</span>
               <strong>${esc(S.lang === 'en' && p.name_en ? p.name_en : p.name)}</strong>
               <span class="pp">${money(p.price)}</span>
@@ -2480,6 +2506,11 @@
             <div class="field" style="flex:1;margin:0"><label>${t('shipping')}</label><input id="posShipping" type="number" min="0" step="0.01" value="0"></div>
           </div>
           <div class="totals" id="posTotals"></div>
+          <div class="received-row">
+            <div class="field"><label>المبلغ المستلم</label><input id="posReceived" type="number" min="0" step="0.01" placeholder="0"></div>
+            <button class="btn ghost eq-btn" id="eqBtn" title="احسب الباقي">=</button>
+            <div class="change-box"><span>الباقي</span><b id="posChange">0.00</b></div>
+          </div>
           <div class="pay-split">
             <div class="field"><label>نقدي (F4)</label><input id="payCash" type="number" min="0" step="0.01" placeholder="0"></div>
             <div class="field"><label>بطاقة</label><input id="payCard" type="number" min="0" step="0.01" placeholder="0"></div>
@@ -2526,6 +2557,14 @@
           ${tt.ship ? `<div class="line"><span>${t('shipping')}</span><span class="num">${money(tt.ship)}</span></div>` : ''}
           <div class="line big"><span>${t('total')}</span><span class="num">${money(tt.total)} ${esc(cur())}</span></div>
           <div class="line"><span>${t('remaining')}</span><span class="num ${tt.remaining > 0 ? 'neg' : ''}">${money(tt.remaining)}</span></div>`;
+        const recvEl = document.getElementById('posReceived');
+        const chgEl = document.getElementById('posChange');
+        if (recvEl && chgEl) {
+          const recv = Number(recvEl.value) || 0;
+          const chg = Math.round((recv - tt.total) * 100) / 100;
+          chgEl.textContent = money(chg);
+          chgEl.className = chg < 0 ? 'neg' : 'ok';
+        }
         linesEl.querySelectorAll('[data-plus]').forEach((b) => { b.onclick = () => { cart[Number(b.getAttribute('data-plus'))].qty += 1; paint(); }; });
         linesEl.querySelectorAll('[data-minus]').forEach((b) => { b.onclick = () => { const i = Number(b.getAttribute('data-minus')); cart[i].qty -= 1; if (cart[i].qty <= 0) cart.splice(i, 1); paint(); }; });
         paintHeld();
@@ -2539,21 +2578,35 @@
       grid.querySelectorAll('[data-add]').forEach((b) => {
         b.onclick = () => { const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add'))); if (p) addProduct(p); };
       });
+      let smart = '';
+      const applyFilter = () => {
+        const q = (document.getElementById('posSearch').value || '').toLowerCase();
+        grid.querySelectorAll('[data-add]').forEach((b) => {
+          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
+          const hay = ((p.name || '') + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
+          let show = true;
+          if (activeCat && b.getAttribute('data-cat') !== activeCat) show = false;
+          if (smart === 'quick' && b.getAttribute('data-quick') !== '1') show = false;
+          if (smart === 'best' && b.getAttribute('data-best') !== '1') show = false;
+          if (q && !hay.includes(q)) show = false;
+          b.hidden = !show;
+        });
+      };
+      document.querySelectorAll('#posSmart .chip').forEach((c) => {
+        c.onclick = () => {
+          smart = c.getAttribute('data-smart');
+          document.querySelectorAll('#posSmart .chip').forEach((x) => x.classList.toggle('active', x === c));
+          applyFilter();
+        };
+      });
       document.querySelectorAll('#posCats .chip').forEach((c) => {
         c.onclick = () => {
           activeCat = c.getAttribute('data-cat');
           document.querySelectorAll('#posCats .chip').forEach((x) => x.classList.toggle('active', x === c));
-          grid.querySelectorAll('[data-add]').forEach((b) => { b.hidden = activeCat && b.getAttribute('data-cat') !== activeCat; });
+          applyFilter();
         };
       });
-      document.getElementById('posSearch').oninput = (ev) => {
-        const q = ev.target.value.toLowerCase();
-        grid.querySelectorAll('[data-add]').forEach((b) => {
-          const p = prods.products.find((x) => x.id === Number(b.getAttribute('data-add')));
-          const hay = (p.name + ' ' + (p.name_en || '') + ' ' + (p.sku || '') + ' ' + (p.barcode || '')).toLowerCase();
-          b.hidden = (activeCat && b.getAttribute('data-cat') !== activeCat) || (q && !hay.includes(q));
-        });
-      };
+      document.getElementById('posSearch').oninput = applyFilter;
       const bc = document.getElementById('posBarcode');
       bc.onkeydown = async (ev) => {
         if (ev.key !== 'Enter') return;
@@ -2561,7 +2614,17 @@
         try { const out = await api('/api/products/barcode/' + encodeURIComponent(code)); addProduct(out.product); bc.value = ''; }
         catch (err) { toast('الصنف مش موجود', true); }
       };
-      ['posDiscount', 'posShipping', 'payCash', 'payCard', 'payCredit'].forEach((id) => { document.getElementById(id).oninput = paint; });
+      ['posDiscount', 'posShipping', 'payCash', 'payCard', 'payCredit', 'posReceived'].forEach((id) => { document.getElementById(id).oninput = paint; });
+      const eqBtn = document.getElementById('eqBtn');
+      if (eqBtn) eqBtn.onclick = () => {
+        const tt = totals();
+        const recvEl = document.getElementById('posReceived');
+        const recv = Number(recvEl.value) || 0;
+        const cashEl = document.getElementById('payCash');
+        cashEl.value = String(Math.min(recv || tt.total, tt.total).toFixed(2));
+        paint();
+        toast('الباقي: ' + money(Math.round((recv - tt.total) * 100) / 100) + ' ' + cur());
+      };
 
       const holdCart = () => {
         if (!cart.length) { toast(t('emptyCart'), true); return; }
@@ -2619,6 +2682,12 @@
       };
       const doSale = async (approval) => {
         const tt = totals();
+        const recvNow = Number((document.getElementById('posReceived') || {}).value) || 0;
+        if (recvNow > 0 && tt.cash === 0 && tt.card === 0 && tt.credit === 0) {
+          tt.cash = Math.min(recvNow, tt.total);
+          tt.paid = tt.cash;
+          tt.remaining = Math.round((tt.total - tt.paid) * 100) / 100;
+        }
         const payments = [
           { method: 'cash', amount: tt.cash },
           { method: 'card', amount: tt.card },

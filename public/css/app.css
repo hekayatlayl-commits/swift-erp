@@ -370,3 +370,22 @@ html[data-theme="dark"] .main{background:#101216}
   .stat{padding:12px}
   .stat .lbl{font-size:11px}
 }
+
+/* smart chips + received amount */
+.smart-chips{margin-bottom:6px}
+.smart-chips .chip{display:inline-flex; align-items:center; gap:5px}
+.smart-chips .chip i{font-size:14px}
+.received-row{display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:end; margin-top:10px}
+.received-row .field{margin:0}
+.eq-btn{height:42px; min-width:46px; font-size:19px; font-weight:800; border-color:var(--orange); color:var(--orange); background:var(--tint)}
+.change-box{display:grid; gap:2px; justify-items:center; background:var(--grey); border:1px solid var(--line); border-radius:10px; padding:6px 12px; min-width:92px}
+.change-box span{font-size:11px; color:var(--soft)}
+.change-box b{font-family:var(--display); font-size:16px; color:var(--green); white-space:nowrap}
+.change-box b.neg{color:var(--red)}
+@media (max-width:820px){
+  .received-row{grid-template-columns:1fr auto; grid-template-areas:"amt eq" "chg chg"; gap:6px}
+  .received-row .field{grid-area:amt}
+  .eq-btn{grid-area:eq; height:44px; width:52px}
+  .change-box{grid-area:chg; grid-auto-flow:column; justify-content:space-between; justify-items:start; align-items:center; min-width:0; width:100%}
+  .change-box b{font-size:18px}
+}
