@@ -1368,6 +1368,61 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
   });
 }));
 
+app.get('/api/reports/profit', requireCap('reports.read'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
+  const bounds = `($1::date IS NULL OR s.created_at::date >= $1::date) AND ($2::date IS NULL OR s.created_at::date <= $2::date)`;
+  const { rows: byProduct } = await db.pool.query(
+    `SELECT si.name,
+            sum(si.qty)::float8 AS qty,
+            sum(si.total)::float8 AS revenue,
+            sum(si.cost * si.qty)::float8 AS cost,
+            (sum(si.total) - sum(si.cost * si.qty))::float8 AS profit
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE s.status = 'completed' AND ${bounds}
+     GROUP BY si.name ORDER BY profit DESC LIMIT 60`,
+    [from, to]
+  );
+  const { rows: byBranch } = await db.pool.query(
+    `WITH sv AS (
+       SELECT s.branch_id, count(*)::int AS invoices, sum(s.total - s.tax)::float8 AS revenue,
+              sum(si.cost * si.qty)::float8 AS cogs
+       FROM sales s JOIN sale_items si ON si.sale_id = s.id
+       WHERE s.status = 'completed' AND ${bounds}
+       GROUP BY s.branch_id
+     ), ex AS (
+       SELECT branch_id, sum(amount)::float8 AS expenses FROM expenses
+       WHERE status = 'approved'
+         AND ($1::date IS NULL OR spent_on >= $1::date)
+         AND ($2::date IS NULL OR spent_on <= $2::date)
+       GROUP BY branch_id
+     )
+     SELECT b.id, b.name,
+            coalesce(sv.invoices, 0) AS invoices,
+            coalesce(sv.revenue, 0)::float8 AS revenue,
+            coalesce(sv.cogs, 0)::float8 AS cogs,
+            coalesce(sv.revenue, 0)::float8 - coalesce(sv.cogs, 0)::float8 AS gross,
+            coalesce(ex.expenses, 0)::float8 AS expenses,
+            (coalesce(sv.revenue, 0) - coalesce(sv.cogs, 0) - coalesce(ex.expenses, 0))::float8 AS net
+     FROM branches b LEFT JOIN sv ON sv.branch_id = b.id LEFT JOIN ex ON ex.branch_id = b.id
+     ORDER BY net DESC`,
+    [from, to]
+  );
+  const sum = (list, key) => round2(list.reduce((x, r) => x + num(r[key]), 0));
+  res.json({
+    byProduct,
+    byBranch,
+    totals: {
+      revenue: sum(byBranch, 'revenue'),
+      cogs: sum(byBranch, 'cogs'),
+      gross: sum(byBranch, 'gross'),
+      expenses: sum(byBranch, 'expenses'),
+      net: sum(byBranch, 'net'),
+      profit: sum(byProduct, 'profit')
+    }
+  });
+}));
+
 app.get('/api/reports/vat', requireCap('reports.read'), wrap(async (req, res) => {
   const from = req.query.from || null;
   const to = req.query.to || null;
