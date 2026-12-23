@@ -21,7 +21,7 @@ app.use((req, res, next) => {
     const token = (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='));
     if (token) {
       const payload = readToken(decodeURIComponent(token.slice(COOKIE.length + 1)));
-      if (payload && payload.tenant === 'real') tenant = 'real';
+      if (payload && payload.tenant && /^[a-z][a-z0-9_]{2,40}$/.test(String(payload.tenant))) tenant = String(payload.tenant);
     }
   } catch (e) { /* ignore */ }
   db.asTenant(tenant, () => next());
@@ -54,9 +54,9 @@ async function currentUser(req) {
   const cookies = parseCookies(req);
   const payload = readToken(cookies[COOKIE]);
   if (!payload || !payload.uid) return null;
-  const tenant = payload.tenant === 'real' ? 'real' : 'demo';
+  const tenant = payload.tenant && /^[a-z][a-z0-9_]{2,40}$/.test(String(payload.tenant)) ? String(payload.tenant) : 'demo';
   const rows = await cached(`user:${tenant}:${payload.uid}`, 30000, async () => {
-    const r = await db.pools[tenant].query('SELECT u.id, u.name, u.email, u.role, u.active, u.branch_id, b.name AS branch_name FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = $1', [payload.uid]);
+    const r = await db.getPool(tenant).query('SELECT u.id, u.name, u.email, u.role, u.active, u.branch_id, b.name AS branch_name FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = $1', [payload.uid]);
     return r.rows;
   });
   const user = rows[0];
@@ -112,14 +112,21 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const password = String(req.body.password || '');
   if (!email || !password) return res.status(400).json({ error: 'missing_fields' });
   const attempt = async (tenant) => {
-    const { rows } = await db.pools[tenant].query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+    const { rows } = await db.getPool(tenant).query('SELECT * FROM users WHERE lower(email) = $1', [email]);
     const user = rows[0];
     if (!user || !user.active || !verifyPassword(password, user.pass_hash)) return null;
     return user;
   };
-  let tenant = 'real';
-  let user = await attempt('real');
-  if (!user) { tenant = 'demo'; user = await attempt('demo'); }
+  let tenant = null;
+  let user = null;
+  const known = await db.findTenantByEmail(email).catch(() => null);
+  const order = [];
+  if (known) order.push(known);
+  ['real', 'demo'].forEach((t) => { if (!order.includes(t)) order.push(t); });
+  for (const t of order) {
+    user = await attempt(t);
+    if (user) { tenant = t; break; }
+  }
   if (!user) return res.status(401).json({ error: 'invalid_credentials' });
   setSession(res, user, tenant);
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant } });
@@ -133,6 +140,56 @@ app.post('/api/auth/demo-login', wrap(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'demo_unavailable' });
   setSession(res, user, 'demo');
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant: 'demo' } });
+}));
+
+app.post('/api/signup', wrap(async (req, res) => {
+  const company = String(req.body.company || '').trim();
+  const ownerName = String(req.body.owner_name || req.body.name || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const phone = String(req.body.phone || '').trim();
+  const password = String(req.body.password || '');
+  if (!company || !ownerName || !email || !phone || !password) return res.status(400).json({ error: 'missing_fields' });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'invalid_email' });
+  if (password.length < 8) return res.status(400).json({ error: 'weak_password' });
+  const existing = await db.findTenantByEmail(email).catch(() => null);
+  if (existing) return res.status(409).json({ error: 'email_taken' });
+  const made = await db.createTenant({ company, ownerName, email, password, phone });
+  const { rows } = await db.getPool(made.slug).query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+  const user = rows[0];
+  if (!user) return res.status(500).json({ error: 'signup_failed' });
+  setSession(res, user, made.slug);
+  res.json({ ok: true, tenant: made.slug, user: { id: user.id, name: user.name, email: user.email, role: user.role, tenant: made.slug } });
+}));
+
+app.get('/api/account/subscription', requireAuth, wrap(async (req, res) => {
+  const tenant = db.currentTenant();
+  const record = await db.getTenantRecord(tenant);
+  if (!record) {
+    return res.json({ plan: 'trial', status: 'demo', trialEndsAt: null, daysLeft: null, company: null });
+  }
+  const daysLeft = record.trial_ends_at ? Math.max(0, Math.ceil((new Date(record.trial_ends_at).getTime() - Date.now()) / 86400000)) : null;
+  res.json({
+    plan: record.plan,
+    status: record.status,
+    trialEndsAt: record.trial_ends_at,
+    daysLeft,
+    company: record.company,
+    email: record.email
+  });
+}));
+
+app.post('/api/plan-request', wrap(async (req, res) => {
+  const body = req.body || {};
+  const company = String(body.company || '').trim().slice(0, 120);
+  const name = String(body.name || '').trim().slice(0, 120);
+  const phone = String(body.phone || '').trim().slice(0, 40);
+  if (!company || !name || !phone) return res.status(400).json({ error: 'missing_fields' });
+  await db.ensureControl();
+  await db.pools.demo.query(
+    `INSERT INTO control.leads (company, name, email, phone, plan, message) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [company, name, String(body.email || '').slice(0, 160), phone, String(body.plan || 'pro').slice(0, 20), String(body.message || '').slice(0, 1000)]
+  );
+  res.json({ ok: true });
 }));
 
 app.post('/api/auth/logout', (req, res) => {
@@ -2407,6 +2464,20 @@ app.get('/', wrap(async (req, res) => {
   const cookies = parseCookies(req);
   const lang = cookies.lang === 'en' ? 'en' : cookies.lang === 'ar' ? 'ar' : (req.headers['accept-language'] || '').toLowerCase().startsWith('en') ? 'en' : 'ar';
   res.redirect(`/${lang}`);
+}));
+
+app.get(['/signup', '/:lang(ar|en)/signup'], wrap(async (req, res) => {
+  const cookies = parseCookies(req);
+  const lang = req.params.lang || (cookies.lang === 'en' ? 'en' : 'ar');
+  const settings = await db.asTenant('real', () => db.getSettings());
+  res.type('html').send(site.signupPage(lang, settings));
+}));
+
+app.get(['/pricing', '/:lang(ar|en)/pricing'], wrap(async (req, res) => {
+  const cookies = parseCookies(req);
+  const lang = req.params.lang || (cookies.lang === 'en' ? 'en' : 'ar');
+  const settings = await db.asTenant('real', () => db.getSettings());
+  res.type('html').send(site.pricingPage(lang, settings));
 }));
 
 app.get('/:lang(ar|en)', wrap(async (req, res) => {
