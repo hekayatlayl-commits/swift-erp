@@ -1368,6 +1368,53 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
   });
 }));
 
+app.get('/api/reports/aging', requireCap('reports.read'), wrap(async (req, res) => {
+  const asOf = req.query.as_of || null;
+  const bucketSql = (alias) => `CASE
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 30) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 30) THEN 'b30'
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 60) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 60) THEN 'b60'
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 90) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 90) THEN 'b90'
+      ELSE 'b90p' END`;
+  const { rows: customers } = await db.pool.query(
+    `WITH d AS (
+       SELECT c.id, c.name, c.phone, (s.total - s.paid)::float8 AS due, s.created_at::date AS doc_date
+       FROM sales s JOIN customers c ON c.id = s.customer_id
+       WHERE s.status = 'completed' AND s.total - s.paid > 0.004
+     )
+     SELECT id, name, phone,
+       sum(CASE WHEN ${bucketSql('d')} = 'b30' THEN due ELSE 0 END)::float8 AS b30,
+       sum(CASE WHEN ${bucketSql('d')} = 'b60' THEN due ELSE 0 END)::float8 AS b60,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90' THEN due ELSE 0 END)::float8 AS b90,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90p' THEN due ELSE 0 END)::float8 AS b90p,
+       sum(due)::float8 AS total
+     FROM d GROUP BY id, name, phone ORDER BY total DESC`,
+    [asOf]
+  );
+  const { rows: suppliers } = await db.pool.query(
+    `WITH d AS (
+       SELECT s.id, s.name, (p.total - p.paid)::float8 AS due, coalesce(p.received_at, p.created_at)::date AS doc_date
+       FROM purchases p JOIN suppliers s ON s.id = p.supplier_id
+       WHERE p.status = 'received' AND p.total - p.paid > 0.004
+     )
+     SELECT id, name,
+       sum(CASE WHEN ${bucketSql('d')} = 'b30' THEN due ELSE 0 END)::float8 AS b30,
+       sum(CASE WHEN ${bucketSql('d')} = 'b60' THEN due ELSE 0 END)::float8 AS b60,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90' THEN due ELSE 0 END)::float8 AS b90,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90p' THEN due ELSE 0 END)::float8 AS b90p,
+       sum(due)::float8 AS total
+     FROM d GROUP BY id, name ORDER BY total DESC`,
+    [asOf]
+  );
+  const sumOf = (list) => ({
+    b30: round2(list.reduce((x, r) => x + num(r.b30), 0)),
+    b60: round2(list.reduce((x, r) => x + num(r.b60), 0)),
+    b90: round2(list.reduce((x, r) => x + num(r.b90), 0)),
+    b90p: round2(list.reduce((x, r) => x + num(r.b90p), 0)),
+    total: round2(list.reduce((x, r) => x + num(r.total), 0))
+  });
+  res.json({ customers, suppliers, customerTotals: sumOf(customers), supplierTotals: sumOf(suppliers), asOf: asOf || null });
+}));
+
 app.get('/api/reports/profit', requireCap('reports.read'), wrap(async (req, res) => {
   const from = req.query.from || null;
   const to = req.query.to || null;

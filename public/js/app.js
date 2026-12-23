@@ -19,7 +19,7 @@
       noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
       clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
       role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
-      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', receivables: 'التحصيل والمديونيات', outstanding: 'إجمالي المديونية', collect: 'تحصيل', collected: 'المحصّل', paymentsHistory: 'سجل التحصيلات', lastPayment: 'آخر تحصيل', amountExceeds: 'المبلغ أكبر من المديونية', profitReports: 'تقارير الأرباح', profitByItem: 'الربح لكل صنف', profitByBranch: 'الربح لكل فرع', supplierPayments: 'مدفوعات الموردين', paySupplier: 'سداد', supplierDue: 'مستحقات الموردين', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', receivables: 'التحصيل والمديونيات', outstanding: 'إجمالي المديونية', collect: 'تحصيل', collected: 'المحصّل', paymentsHistory: 'سجل التحصيلات', lastPayment: 'آخر تحصيل', amountExceeds: 'المبلغ أكبر من المديونية', profitReports: 'تقارير الأرباح', profitByItem: 'الربح لكل صنف', profitByBranch: 'الربح لكل فرع', supplierPayments: 'مدفوعات الموردين', paySupplier: 'سداد', supplierDue: 'مستحقات الموردين', aging: 'أعمار الديون', b30: '0-30 يوم', b60: '31-60 يوم', b90: '61-90 يوم', b90p: 'أكثر من 90 يوم', agingNote: 'المستحق لكل فاتورة أو أمر شراء مقسّم على عمر الدين من تاريخ المستند.', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
       taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
       saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
       newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
@@ -49,7 +49,7 @@
       noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
       clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
       role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
-      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', receivables: 'Receivables', outstanding: 'Total outstanding', collect: 'Collect', collected: 'Collected', paymentsHistory: 'Collections history', lastPayment: 'Last payment', amountExceeds: 'Amount is more than the balance', profitReports: 'Profit reports', profitByItem: 'Profit per item', profitByBranch: 'Profit per branch', supplierPayments: 'Supplier payments', paySupplier: 'Pay', supplierDue: 'Payables', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', receivables: 'Receivables', outstanding: 'Total outstanding', collect: 'Collect', collected: 'Collected', paymentsHistory: 'Collections history', lastPayment: 'Last payment', amountExceeds: 'Amount is more than the balance', profitReports: 'Profit reports', profitByItem: 'Profit per item', profitByBranch: 'Profit per branch', supplierPayments: 'Supplier payments', paySupplier: 'Pay', supplierDue: 'Payables', aging: 'Aging report', b30: '0-30 days', b60: '31-60 days', b90: '61-90 days', b90p: 'Over 90 days', agingNote: 'Outstanding per invoice or purchase order, bucketed by document age.', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
       taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
       saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
       newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
@@ -224,6 +224,7 @@
     { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'money' },
     { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
     { key: 'profitReports', path: '/app/profit', icon: 'ti-chart-pie', cap: 'reports.read', group: 'money' },
+    { key: 'aging', path: '/app/aging', icon: 'ti-hourglass', cap: 'reports.read', group: 'money' },
     { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'money' },
     { key: 'accounting', path: '/app/accounting', icon: 'ti-scale', cap: 'accounting.read', group: 'money' },
     { key: 'tax', path: '/app/tax', icon: 'ti-receipt-tax', cap: 'reports.read', group: 'money' },
@@ -3935,6 +3936,40 @@
     };
   }
 
+
+  /* ---------- aging ---------- */
+  async function viewAging() {
+    const d = await api('/api/reports/aging');
+    const head = `<tr><th>${t('name')}</th><th class="num">${t('b30')}</th><th class="num">${t('b60')}</th><th class="num">${t('b90')}</th><th class="num">${t('b90p')}</th><th class="num">${t('total')}</th></tr>`;
+    const row = (r) => `<tr>
+        <td><strong>${esc(r.name)}</strong>${r.phone ? `<div class="muted" style="font-size:11px">${esc(r.phone)}</div>` : ''}</td>
+        <td class="num">${r.b30 ? money(r.b30) : '—'}</td>
+        <td class="num">${r.b60 ? money(r.b60) : '—'}</td>
+        <td class="num">${r.b90 ? money(r.b90) : '—'}</td>
+        <td class="num">${r.b90p ? money(r.b90p) : '—'}</td>
+        <td class="num"><b>${money(r.total)}</b></td></tr>`;
+    const totalRow = (x) => `<tr><td><b>${t('total')}</b></td><td class="num"><b>${money(x.b30)}</b></td><td class="num"><b>${money(x.b60)}</b></td><td class="num"><b>${money(x.b90)}</b></td><td class="num"><b>${money(x.b90p)}</b></td><td class="num"><b>${money(x.total)}</b></td></tr>`;
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('b30'), money(d.customerTotals.b30), cur())}
+        ${statCard(t('b60'), money(d.customerTotals.b60), cur(), 'warn')}
+        ${statCard(t('b90'), money(d.customerTotals.b90), cur(), 'warn')}
+        ${statCard(t('b90p'), money(d.customerTotals.b90p), cur(), 'warn')}
+      </div>
+      <div class="card"><h3><i class="ti ti-users"></i>${t('receivables')}</h3>
+        <div class="tbl-wrap"><table><thead>${head}</thead>
+          <tbody>${(d.customers || []).map(row).join('') || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}${totalRow(d.customerTotals)}</tbody>
+        </table></div>
+      </div>
+      <div class="card"><h3><i class="ti ti-building-store"></i>${t('supplierDue')}</h3>
+        <div class="tbl-wrap"><table><thead>${head}</thead>
+          <tbody>${(d.suppliers || []).map(row).join('') || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}${totalRow(d.supplierTotals)}</tbody>
+        </table></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">${t('agingNote')}</div>
+      </div>`;
+    return { title: t('aging'), html };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3953,6 +3988,7 @@
     { path: '/app/expenses', key: 'expenses', cap: 'reports.read', fn: viewExpensesV6 },
     { path: '/app/financials', key: 'financials', cap: 'reports.read', fn: viewFinancials },
     { path: '/app/profit', key: 'profitReports', cap: 'reports.read', fn: viewProfit },
+    { path: '/app/aging', key: 'aging', cap: 'reports.read', fn: viewAging },
     { path: '/app/accounting', key: 'accounting', cap: 'accounting.read', fn: viewAccounting },
     { path: '/app/tax', key: 'tax', cap: 'reports.read', fn: viewTax },
     { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomersV3 },
