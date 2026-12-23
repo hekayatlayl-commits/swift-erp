@@ -1996,7 +1996,116 @@
     return { title: t('import'), html, bind };
   }
 
-  async function viewHR() { return { title: t('hr'), html: soonCard() }; }
+  async function viewHR() {
+    const [emp, comm] = await Promise.all([api('/api/hr/employees'), api('/api/hr/commissions')]);
+    const branches = (S.cfg && S.cfg.branches) || [];
+    const totalComm = (comm.rows || []).reduce((a, r) => a + Number(r.commission || 0), 0);
+    const totalSales = (comm.rows || []).reduce((a, r) => a + Number(r.sales || 0), 0);
+    const html = `
+      <div class="grid g4">
+        ${statCard('الموظفين', (emp.employees || []).filter((e) => e.active).length, '')}
+        ${statCard('إجمالي المبيعات (الشهر)', money(totalSales), cur())}
+        ${statCard('عمولات مستحقة', money(totalComm), cur())}
+        ${statCard('متوسط العمولة %', ((emp.employees || []).reduce((a, e) => a + Number(e.commission_percent || 0), 0) / Math.max(1, (emp.employees || []).length)).toFixed(2), '')}
+      </div>
+      <div class="tabs" id="hrTabs">
+        <button class="active" data-tab="emp">الموظفين</button>
+        <button data-tab="comm">العمولات</button>
+      </div>
+      <div id="hrBody">
+        <div class="pane" data-pane="emp">
+          <div class="card">
+            <div class="row" style="margin-bottom:10px"><h3 style="margin:0"><i class="ti ti-id-badge-2"></i>بيانات الموظفين</h3>
+              <div class="spacer"></div><button class="btn primary sm" id="newEmp"><i class="ti ti-plus"></i>موظف جديد</button></div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>الاسم</th><th>الوظيفة</th><th>الفرع</th><th>الراتب</th><th>العمولة</th><th>تاريخ التعيين</th><th></th></tr></thead>
+              <tbody>${(emp.employees || []).map((e) => `<tr>
+                <td>${esc(e.name)}${e.phone ? `<div class="muted" style="font-size:11px">${esc(e.phone)}</div>` : ''}</td>
+                <td>${esc(e.position || '—')}</td><td>${esc(e.branch_name || '—')}</td>
+                <td class="num">${money(e.salary)}</td><td class="num">${esc(e.commission_percent)}%</td>
+                <td class="muted">${e.hire_date ? fmtDate(e.hire_date) : '—'}</td>
+                <td class="num"><button class="btn sm ghost" data-edit="${e.id}"><i class="ti ti-pencil"></i></button>
+                  <button class="btn sm danger" data-del="${e.id}"><i class="ti ti-trash"></i></button></td>
+              </tr>`).join('') || `<tr><td colspan="7" class="empty">لسه مفيش موظفين مسجلين</td></tr>`}</tbody></table></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="comm" hidden>
+          <div class="card">
+            <h3><i class="ti ti-percentage"></i>عمولات الموظفين — محسوبة من مبيعاتهم الفعلية</h3>
+            <div class="row" style="margin-bottom:10px">
+              <div class="field" style="margin:0"><label>من</label><input type="date" id="commFrom"></div>
+              <div class="field" style="margin:0"><label>إلى</label><input type="date" id="commTo"></div>
+              <button class="btn ghost sm" id="commApply">${t('apply')}</button>
+            </div>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>الموظف</th><th>الفرع</th><th>فواتير</th><th>إجمالي المبيعات</th><th>النسبة</th><th>العمولة</th></tr></thead>
+              <tbody id="commBody">${(comm.rows || []).map((r) => `<tr>
+                <td>${esc(r.name)}</td><td>${esc(r.branch_name || '—')}</td>
+                <td class="num">${r.invoices}</td><td class="num">${money(r.sales)}</td>
+                <td class="num">${esc(r.commission_percent)}%</td><td class="num"><b>${money(r.commission)}</b></td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody></table></div>
+          </div>
+        </div>
+      </div>`;
+    const empForm = (e) => {
+      openModal(`<h2>${e ? 'تعديل موظف' : 'موظف جديد'}</h2>
+        <form id="empForm" class="grid g2">
+          <div class="field"><label>الاسم</label><input name="name" value="${esc(e ? e.name : '')}" required></div>
+          <div class="field"><label>الموبايل</label><input name="phone" value="${esc(e && e.phone ? e.phone : '')}"></div>
+          <div class="field"><label>الوظيفة</label><input name="position" value="${esc(e && e.position ? e.position : '')}"></div>
+          <div class="field"><label>الفرع</label><select name="branch_id">${branches.map((b) => `<option value="${b.id}" ${e && Number(e.branch_id) === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>الراتب</label><input name="salary" type="number" step="0.01" value="${esc(e ? e.salary : '0')}"></div>
+          <div class="field"><label>نسبة العمولة %</label><input name="commission_percent" type="number" step="0.01" value="${esc(e ? e.commission_percent : '0')}"></div>
+          <div class="field"><label>تاريخ التعيين</label><input name="hire_date" type="date" value="${e && e.hire_date ? String(e.hire_date).slice(0, 10) : ''}"></div>
+          <div class="row end" style="grid-column:1/-1"><button type="button" class="btn ghost" id="cancelBtn">${t('cancel')}</button><button class="btn primary" type="submit">${t('save')}</button></div>
+        </form>`);
+      document.getElementById('cancelBtn').onclick = closeModal;
+      document.getElementById('empForm').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const fd = Object.fromEntries(new FormData(ev.target).entries());
+        try {
+          if (e) await api('/api/hr/employees/' + e.id, { method: 'PUT', body: fd });
+          else await api('/api/hr/employees', { method: 'POST', body: fd });
+          closeModal(); toast(t('saved')); render();
+        } catch (err) { toast(errMsg(err), true); }
+      };
+    };
+    const bind = () => {
+      document.querySelectorAll('#hrTabs button').forEach((b) => {
+        b.onclick = () => {
+          document.querySelectorAll('#hrTabs button').forEach((x) => x.classList.toggle('active', x === b));
+          const tab = b.getAttribute('data-tab');
+          document.querySelectorAll('#hrBody .pane').forEach((p) => { p.hidden = p.getAttribute('data-pane') !== tab; });
+        };
+      });
+      const ne = document.getElementById('newEmp');
+      if (ne) ne.onclick = () => empForm(null);
+      document.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => empForm((emp.employees || []).find((x) => String(x.id) === b.getAttribute('data-edit')));
+      });
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('confirmDelete'))) return;
+          try { await api('/api/hr/employees/' + b.getAttribute('data-del'), { method: 'DELETE' }); toast(t('deleted')); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+      const apply = document.getElementById('commApply');
+      if (apply) apply.onclick = async () => {
+        const from = document.getElementById('commFrom').value;
+        const to = document.getElementById('commTo').value;
+        const q = new URLSearchParams();
+        if (from) q.set('from', from);
+        if (to) q.set('to', to);
+        const out = await api('/api/hr/commissions?' + q.toString());
+        document.getElementById('commBody').innerHTML = (out.rows || []).map((r) => `<tr>
+          <td>${esc(r.name)}</td><td>${esc(r.branch_name || '—')}</td><td class="num">${r.invoices}</td>
+          <td class="num">${money(r.sales)}</td><td class="num">${esc(r.commission_percent)}%</td>
+          <td class="num"><b>${money(r.commission)}</b></td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`;
+        wireMobile();
+      };
+    };
+    return { title: t('hr'), html, bind };
+  }
 
   /* ---- settings v2 (tabbed) ---- */
   async function viewSettings() {

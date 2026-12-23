@@ -1370,6 +1370,73 @@ app.post('/api/auth/approve', requireAuth, wrap(async (req, res) => {
   res.json({ approved: true, by: u.name, role: u.role });
 }));
 
+/* ---------------- HR & commissions ---------------- */
+
+app.get('/api/hr/employees', requireCap('users.manage'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT e.*, b.name AS branch_name, u.email AS user_email
+     FROM employees e LEFT JOIN branches b ON b.id = e.branch_id LEFT JOIN users u ON u.id = e.user_id
+     ORDER BY e.active DESC, e.id`
+  );
+  res.json({ employees: rows });
+}));
+
+app.post('/api/hr/employees', requireCap('users.manage'), wrap(async (req, res) => {
+  const b = req.body || {};
+  if (!String(b.name || '').trim()) return res.status(400).json({ error: 'name_required' });
+  const { rows } = await db.pool.query(
+    `INSERT INTO employees (name, phone, position, branch_id, user_id, salary, commission_percent, hire_date)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8::date, current_date)) RETURNING *`,
+    [String(b.name).trim(), b.phone || null, b.position || null, b.branch_id ? num(b.branch_id) : null,
+     b.user_id ? num(b.user_id) : null, num(b.salary), num(b.commission_percent), b.hire_date || null]
+  );
+  res.json({ employee: rows[0] });
+}));
+
+app.put('/api/hr/employees/:id', requireCap('users.manage'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const { rows } = await db.pool.query(
+    `UPDATE employees SET name = coalesce($1, name), phone = $2, position = $3, branch_id = $4, user_id = $5,
+       salary = coalesce($6, salary), commission_percent = coalesce($7, commission_percent), hire_date = coalesce($8::date, hire_date),
+       active = coalesce($9, active)
+     WHERE id = $10 RETURNING *`,
+    [b.name || null, b.phone || null, b.position || null, b.branch_id ? num(b.branch_id) : null, b.user_id ? num(b.user_id) : null,
+     b.salary === undefined ? null : num(b.salary), b.commission_percent === undefined ? null : num(b.commission_percent),
+     b.hire_date || null, b.active === undefined ? null : !!b.active, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ employee: rows[0] });
+}));
+
+app.delete('/api/hr/employees/:id', requireCap('users.manage'), wrap(async (req, res) => {
+  await db.pool.query('DELETE FROM employees WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/hr/commissions', requireCap('users.manage'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
+  const { rows } = await db.pool.query(
+    `WITH s AS (
+       SELECT user_id, count(*)::int AS invoices, coalesce(sum(total),0)::float8 AS sales
+       FROM sales WHERE status = 'completed'
+         AND ($1::date IS NULL OR created_at::date >= $1::date)
+         AND ($2::date IS NULL OR created_at::date <= $2::date)
+       GROUP BY user_id
+     )
+     SELECT e.id, e.name, e.position, e.salary::float8, e.commission_percent::float8, b.name AS branch_name,
+            coalesce(s.invoices, 0) AS invoices, coalesce(s.sales, 0)::float8 AS sales,
+            round(coalesce(s.sales, 0) * e.commission_percent / 100.0, 2)::float8 AS commission
+     FROM employees e
+     LEFT JOIN s ON s.user_id = e.user_id
+     LEFT JOIN branches b ON b.id = e.branch_id
+     WHERE e.active = true
+     ORDER BY commission DESC, e.name`,
+    [from, to]
+  );
+  res.json({ rows, from, to });
+}));
+
 /* ---------------- approvals & notifications ---------------- */
 
 app.post('/api/expenses/:id/reject', requireCap('settings.manage'), wrap(async (req, res) => {
