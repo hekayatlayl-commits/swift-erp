@@ -557,6 +557,10 @@ app.post('/api/purchases', requireCap('purchases.write'), wrap(async (req, res) 
         [it.product_id, it.qty, number, req.user.id]
       );
     }
+    await db.accounting.postJournal(client, {
+      date: purchase.rows[0].received_at || new Date(), memo: `أمر شراء ${number}`, source: 'purchase', ref: number,
+      branchId: purchaseBranch, userId: req.user.id, lines: db.accounting.purchaseLines(purchase.rows[0])
+    });
     await client.query('COMMIT');
     res.json({ purchase: purchase.rows[0] });
   } catch (err) {
@@ -682,6 +686,10 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     if (creditPart > 0 && customerId) {
       await client.query('UPDATE customers SET balance = balance + $1 WHERE id = $2', [creditPart, customerId]);
     }
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `فاتورة بيع ${number}`, source: 'sale', ref: number,
+      branchId, userId: req.user.id, lines: db.accounting.saleLines(sale.rows[0])
+    });
     await client.query('COMMIT');
     const items = await db.pool.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [sale.rows[0].id]);
     res.json({ sale: sale.rows[0], items: items.rows });
@@ -722,6 +730,7 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
       if (creditLeft > 0) await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [creditLeft, sale.customer_id]);
     }
     await client.query(`UPDATE sales SET status = 'void', note = coalesce(note,'') || ' [void]' WHERE id = $1`, [sale.id]);
+    await db.accounting.reverseEntry(client, { source: 'sale', ref: sale.number, memo: `إلغاء فاتورة ${sale.number}`, userId: req.user.id });
     await client.query('COMMIT');
     res.json({ ok: true });
   } catch (err) {
@@ -1258,6 +1267,12 @@ app.post('/api/expenses', requireCap('reports.read'), wrap(async (req, res) => {
   if (req.body.category) {
     await db.pool.query('INSERT INTO expense_categories (name) VALUES ($1) ON CONFLICT (name) DO NOTHING', [String(req.body.category)]).catch(() => {});
   }
+  if (!needsApproval) {
+    await db.accounting.postJournal(db.pool, {
+      date: rows[0].spent_on, memo: `مصروف ${rows[0].category}`, source: 'expense', ref: String(rows[0].id),
+      branchId: rows[0].branch_id, userId: req.user.id, lines: db.accounting.expenseLines(rows[0])
+    });
+  }
   res.json({ expense: rows[0], needsApproval });
 }));
 
@@ -1267,6 +1282,13 @@ app.post('/api/expenses/:id/approve', requireCap('settings.manage'), wrap(async 
     [req.user.id, req.params.id]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  const already = await db.accounting.hasEntry(db.pool, 'expense', String(rows[0].id));
+  if (!already) {
+    await db.accounting.postJournal(db.pool, {
+      date: rows[0].spent_on, memo: `مصروف ${rows[0].category}`, source: 'expense', ref: String(rows[0].id),
+      branchId: rows[0].branch_id, userId: req.user.id, lines: db.accounting.expenseLines(rows[0])
+    });
+  }
   res.json({ expense: rows[0] });
 }));
 
@@ -1277,10 +1299,18 @@ app.put('/api/expenses/:id', requireCap('reports.read'), wrap(async (req, res) =
     [req.body.spent_on || null, String(req.body.category || 'عام'), String(req.body.description || ''), num(req.body.amount), req.body.method === 'card' ? 'card' : 'cash', req.params.id]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  if (rows[0].status === 'approved') {
+    await db.accounting.reverseEntry(db.pool, { source: 'expense', ref: String(rows[0].id), memo: `تعديل مصروف ${rows[0].id}`, userId: req.user.id });
+    await db.accounting.postJournal(db.pool, {
+      date: rows[0].spent_on, memo: `مصروف ${rows[0].category}`, source: 'expense', ref: String(rows[0].id),
+      branchId: rows[0].branch_id, userId: req.user.id, lines: db.accounting.expenseLines(rows[0])
+    });
+  }
   res.json({ expense: rows[0] });
 }));
 
 app.delete('/api/expenses/:id', requireCap('reports.read'), wrap(async (req, res) => {
+  await db.accounting.reverseEntry(db.pool, { source: 'expense', ref: String(req.params.id), memo: `حذف مصروف ${req.params.id}`, userId: req.user.id });
   await db.pool.query('DELETE FROM expenses WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 }));
@@ -1530,6 +1560,183 @@ app.get('/api/notifications', requireAuth, wrap(async (req, res) => {
     title: 'رصيد مستحق لمورد', detail: `${r.name} — ${r.bal.toFixed(2)}`, link: '/app/suppliers' }));
 
   res.json({ count: out.length, notifications: out.slice(0, 16) });
+}));
+
+/* ---------------- accounting ---------------- */
+
+const dateBounds = (from, to, col = 'e.entry_date') => {
+  const parts = [];
+  const params = [];
+  if (from) { params.push(from); parts.push(`${col} >= $${params.length}::date`); }
+  if (to) { params.push(to); parts.push(`${col} <= $${params.length}::date`); }
+  return { sql: parts.length ? ' AND ' + parts.join(' AND ') : '', params };
+};
+
+app.get('/api/accounting/accounts', requireCap('accounting.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT a.id, a.code, a.name, a.name_en, a.type, a.is_cash, a.active,
+       coalesce(sum(l.debit), 0)::float8 AS debit, coalesce(sum(l.credit), 0)::float8 AS credit,
+       coalesce(sum(l.debit - l.credit), 0)::float8 AS balance
+     FROM accounts a
+     LEFT JOIN journal_lines l ON l.account_id = a.id
+     GROUP BY a.id ORDER BY a.code`
+  );
+  const totalDebit = round2(rows.reduce((x, r) => x + r.debit, 0));
+  const totalCredit = round2(rows.reduce((x, r) => x + r.credit, 0));
+  res.json({ accounts: rows, totalDebit, totalCredit });
+}));
+
+app.get('/api/accounting/trial-balance', requireCap('accounting.read'), wrap(async (req, res) => {
+  const b = dateBounds(req.query.from, req.query.to);
+  const { rows } = await db.pool.query(
+    `SELECT a.id, a.code, a.name, a.name_en, a.type,
+       coalesce(sum(l.debit), 0)::float8 AS debit,
+       coalesce(sum(l.credit), 0)::float8 AS credit
+     FROM accounts a
+     LEFT JOIN (
+       SELECT jl.account_id, jl.debit, jl.credit
+       FROM journal_lines jl JOIN journal_entries e ON e.id = jl.entry_id
+       WHERE true${b.sql}
+     ) l ON l.account_id = a.id
+     GROUP BY a.id ORDER BY a.code`,
+    b.params
+  );
+  const lines = rows.map((r) => ({ ...r, balance: round2(r.debit - r.credit) })).filter((r) => r.debit || r.credit);
+  const totals = {
+    debit: round2(rows.reduce((x, r) => x + r.debit, 0)),
+    credit: round2(rows.reduce((x, r) => x + r.credit, 0))
+  };
+  totals.balanced = Math.abs(totals.debit - totals.credit) < 0.005;
+  res.json({ lines, totals });
+}));
+
+app.get('/api/accounting/pnl', requireCap('accounting.read'), wrap(async (req, res) => {
+  const b = dateBounds(req.query.from, req.query.to);
+  const { rows } = await db.pool.query(
+    `SELECT a.code, a.name, a.name_en, a.type,
+       coalesce(sum(l.debit), 0)::float8 AS debit, coalesce(sum(l.credit), 0)::float8 AS credit
+     FROM journal_lines l
+     JOIN journal_entries e ON e.id = l.entry_id
+     JOIN accounts a ON a.id = l.account_id
+     WHERE a.type IN ('income', 'expense')${b.sql}
+     GROUP BY a.code, a.name, a.name_en, a.type
+     ORDER BY a.code`,
+    b.params
+  );
+  const income = rows.filter((r) => r.type === 'income').map((r) => ({ code: r.code, name: r.name, amount: round2(r.credit - r.debit) }));
+  const expense = rows.filter((r) => r.type === 'expense').map((r) => ({ code: r.code, name: r.name, amount: round2(r.debit - r.credit) }));
+  const incomeTotal = round2(income.reduce((x, r) => x + r.amount, 0));
+  const expenseTotal = round2(expense.reduce((x, r) => x + r.amount, 0));
+  const cogs = round2(expense.filter((r) => r.code === '5100').reduce((x, r) => x + r.amount, 0));
+  const gross = round2(incomeTotal - cogs);
+  res.json({
+    income, expense, incomeTotal, expenseTotal, cogs, gross,
+    net: round2(incomeTotal - expenseTotal),
+    margin: incomeTotal ? Math.round(((incomeTotal - expenseTotal) / incomeTotal) * 100) : 0
+  });
+}));
+
+app.get('/api/accounting/balance-sheet', requireCap('accounting.read'), wrap(async (req, res) => {
+  const b = dateBounds(req.query.as_of || req.query.to, null);
+  const { rows } = await db.pool.query(
+    `SELECT a.code, a.name, a.name_en, a.type,
+       coalesce(sum(l.debit), 0)::float8 AS debit, coalesce(sum(l.credit), 0)::float8 AS credit
+     FROM journal_lines l
+     JOIN journal_entries e ON e.id = l.entry_id
+     JOIN accounts a ON a.id = l.account_id
+     WHERE a.type IN ('asset', 'liability', 'equity', 'income', 'expense')${b.sql}
+     GROUP BY a.code, a.name, a.name_en, a.type
+     ORDER BY a.code`,
+    b.params
+  );
+  const pick = (type, sign) => rows.filter((r) => r.type === type)
+    .map((r) => ({ code: r.code, name: r.name, amount: round2(sign * (r.debit - r.credit)) }))
+    .filter((r) => Math.abs(r.amount) > 0.004);
+  const assets = pick('asset', 1);
+  const liabilities = pick('liability', -1);
+  const equity = pick('equity', -1);
+  const netProfit = round2(
+    rows.filter((r) => r.type === 'income').reduce((x, r) => x + (r.credit - r.debit), 0) -
+    rows.filter((r) => r.type === 'expense').reduce((x, r) => x + (r.debit - r.credit), 0)
+  );
+  const assetsTotal = round2(assets.reduce((x, r) => x + r.amount, 0));
+  const liabilitiesTotal = round2(liabilities.reduce((x, r) => x + r.amount, 0));
+  const equityTotal = round2(equity.reduce((x, r) => x + r.amount, 0) + netProfit);
+  res.json({
+    assets, liabilities, equity, netProfit, assetsTotal, liabilitiesTotal, equityTotal,
+    balanced: Math.abs(assetsTotal - (liabilitiesTotal + equityTotal)) < 0.02
+  });
+}));
+
+app.get('/api/accounting/journal', requireCap('accounting.read'), wrap(async (req, res) => {
+  const b = dateBounds(req.query.from, req.query.to);
+  const params = [...b.params];
+  let extra = b.sql;
+  if (req.query.source) { params.push(String(req.query.source)); extra += ` AND e.source = $${params.length}`; }
+  const limit = Math.min(Math.max(num(req.query.limit, 50), 1), 200);
+  const { rows: entries } = await db.pool.query(
+    `SELECT e.*, u.name AS user_name, b.name AS branch_name
+     FROM journal_entries e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN branches b ON b.id = e.branch_id
+     WHERE true${extra} ORDER BY e.entry_date DESC, e.id DESC LIMIT ${limit}`,
+    params
+  );
+  const ids = entries.map((x) => x.id);
+  let lines = [];
+  if (ids.length) {
+    const r = await db.pool.query(
+      `SELECT l.*, a.code, a.name AS account_name FROM journal_lines l JOIN accounts a ON a.id = l.account_id
+       WHERE l.entry_id = ANY($1::int[]) ORDER BY l.id`,
+      [ids]
+    );
+    lines = r.rows;
+  }
+  const byEntry = {};
+  for (const l of lines) (byEntry[l.entry_id] = byEntry[l.entry_id] || []).push(l);
+  res.json({ entries: entries.map((e) => ({ ...e, lines: byEntry[e.id] || [] })) });
+}));
+
+app.post('/api/accounting/journal', requireCap('settings.manage'), wrap(async (req, res) => {
+  const lines = Array.isArray(req.body.lines) ? req.body.lines : [];
+  if (!lines.length) return res.status(400).json({ error: 'lines_required' });
+  try {
+    const entry = await db.accounting.postJournal(db.pool, {
+      date: req.body.entry_date || null, memo: String(req.body.memo || 'قيد يدوي'), source: 'manual',
+      ref: req.body.ref || null, userId: req.user.id, lines
+    });
+    res.json({ entry });
+  } catch (err) {
+    if (String(err.message).startsWith('unbalanced_entry')) return res.status(400).json({ error: 'unbalanced_entry' });
+    throw err;
+  }
+}));
+
+app.post('/api/accounting/accounts', requireCap('settings.manage'), wrap(async (req, res) => {
+  const code = String(req.body.code || '').trim();
+  const name = String(req.body.name || '').trim();
+  const type = ['asset', 'liability', 'equity', 'income', 'expense'].includes(req.body.type) ? req.body.type : null;
+  if (!code || !name || !type) return res.status(400).json({ error: 'invalid_fields' });
+  const { rows } = await db.pool.query(
+    `INSERT INTO accounts (code, name, name_en, type, is_cash) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, name_en = EXCLUDED.name_en, type = EXCLUDED.type
+     RETURNING *`,
+    [code, name, req.body.name_en || null, type, !!req.body.is_cash]
+  );
+  res.json({ account: rows[0] });
+}));
+
+app.post('/api/accounting/backfill', requireCap('settings.manage'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await db.accounting.backfill(client);
+    await client.query('COMMIT');
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }));
 
 /* ---------------- demo data reset ---------------- */

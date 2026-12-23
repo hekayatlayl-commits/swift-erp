@@ -19,7 +19,7 @@
       noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
       clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
       role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
-      brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
       taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
       saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
       newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
@@ -49,7 +49,7 @@
       noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
       clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
       role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
-      brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
       taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
       saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
       newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
@@ -222,6 +222,7 @@
     { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'money' },
     { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
     { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'money' },
+    { key: 'accounting', path: '/app/accounting', icon: 'ti-scale', cap: 'accounting.read', group: 'money' },
     { key: 'approvals', path: '/app/approvals', icon: 'ti-checkup-list', cap: 'reports.read', group: 'money' },
     { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'setup' },
     { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'setup' },
@@ -231,9 +232,9 @@
 
   const CAPS = {
     admin: ['*'],
-    manager: ['products.read','products.write','inventory.read','inventory.write','purchases.read','purchases.write','sales.read','sales.write','pos.use','customers.read','customers.write','suppliers.read','suppliers.write','reports.read'],
+    manager: ['products.read','products.write','inventory.read','inventory.write','purchases.read','purchases.write','sales.read','sales.write','pos.use','customers.read','customers.write','suppliers.read','suppliers.write','reports.read','accounting.read'],
     cashier: ['products.read','pos.use','sales.read','sales.write','customers.read','customers.write','inventory.read','reports.read'],
-    viewer: ['products.read','inventory.read','sales.read','purchases.read','customers.read','suppliers.read','reports.read']
+    viewer: ['products.read','inventory.read','sales.read','purchases.read','customers.read','suppliers.read','reports.read','accounting.read']
   };
   const can = (cap) => {
     const list = CAPS[state.user && state.user.role] || [];
@@ -3278,6 +3279,236 @@
   }
 
   /* ---------- router ---------- */
+
+  /* ---------- accounting ---------- */
+  const ACCT_LABEL = {
+    ar: { asset: 'أصول', liability: 'التزامات', equity: 'حقوق ملكية', income: 'إيرادات', expense: 'مصروفات' },
+    en: { asset: 'Assets', liability: 'Liabilities', equity: 'Equity', income: 'Income', expense: 'Expenses' }
+  };
+  const acctType = (k) => (ACCT_LABEL[state.lang] || ACCT_LABEL.ar)[k] || k;
+  const SRC_LABEL = {
+    ar: { sale: 'بيع', purchase: 'شراء', expense: 'مصروف', manual: 'يدوي', sale_reverse: 'إلغاء فاتورة', expense_reverse: 'عكس مصروف' },
+    en: { sale: 'Sale', purchase: 'Purchase', expense: 'Expense', manual: 'Manual', sale_reverse: 'Invoice void', expense_reverse: 'Expense reversal' }
+  };
+  const srcLabel = (k) => (SRC_LABEL[state.lang] || SRC_LABEL.ar)[k] || k || '—';
+
+  let acctRange = { from: '', to: '' };
+  async function viewAccounting() {
+    const q = (from, to) => {
+      const p = new URLSearchParams();
+      if (from) p.set('from', from);
+      if (to) p.set('to', to);
+      return p.toString() ? '?' + p.toString() : '';
+    };
+    const load = async (from, to) => {
+      const [tb, pnl, bs, coa, je] = await Promise.all([
+        api('/api/accounting/trial-balance' + q(from, to)),
+        api('/api/accounting/pnl' + q(from, to)),
+        api('/api/accounting/balance-sheet' + (to ? '?as_of=' + to : '')),
+        api('/api/accounting/accounts'),
+        api('/api/accounting/journal' + (q(from, to) ? q(from, to) + '&limit=40' : '?limit=40'))
+      ]);
+      return { tb, pnl, bs, coa, je };
+    };
+    const d = await load(acctRange.from, acctRange.to);
+
+    const tbRows = (d.tb.lines || []).map((r) => `<tr>
+        <td><span class="muted">${esc(r.code)}</span> ${esc(r.name)}</td>
+        <td class="num">${r.debit ? money(r.debit) : '—'}</td>
+        <td class="num">${r.credit ? money(r.credit) : '—'}</td>
+        <td class="num"><b>${money(r.balance)}</b></td></tr>`).join('');
+
+    const pnlRow = (r) => `<tr><td><span class="muted">${esc(r.code)}</span> ${esc(r.name)}</td><td class="num">${money(r.amount)}</td></tr>`;
+
+    const bsBlock = (title, rows, total) => `
+      <table><thead><tr><th>${title}</th><th class="num">${cur()}</th></tr></thead><tbody>
+        ${(rows || []).map((r) => `<tr><td><span class="muted">${esc(r.code)}</span> ${esc(r.name)}</td><td class="num">${money(r.amount)}</td></tr>`).join('') || `<tr><td colspan="2" class="empty">${t('noData')}</td></tr>`}
+        <tr><td><b>${t('total')}</b></td><td class="num"><b>${money(total)}</b></td></tr>
+      </tbody></table>`;
+
+    const coaRows = (d.coa.accounts || []).map((a) => `<tr>
+        <td><span class="muted">${esc(a.code)}</span></td>
+        <td>${esc(state.lang === 'ar' ? a.name : (a.name_en || a.name))}</td>
+        <td><span class="tag ${a.type === 'income' ? 'ok' : a.type === 'expense' ? 'orange' : ''}">${acctType(a.type)}</span></td>
+        <td class="num">${money(a.debit)}</td><td class="num">${money(a.credit)}</td>
+        <td class="num"><b>${money(a.balance)}</b></td></tr>`).join('');
+
+    const jeCards = (d.je.entries || []).map((en) => `
+      <div class="card" style="margin-bottom:10px">
+        <div class="row" style="align-items:center;gap:8px">
+          <b>${esc(en.number)}</b>
+          <span class="tag">${srcLabel(en.source)}</span>
+          ${en.ref ? `<span class="muted">${esc(en.ref)}</span>` : ''}
+          <div class="spacer"></div>
+          <span class="muted">${fmtDate(en.entry_date)}</span>
+        </div>
+        ${en.memo ? `<div class="muted" style="margin:4px 0 8px">${esc(en.memo)}</div>` : ''}
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>${t('account')}</th><th class="num">${t('debit')}</th><th class="num">${t('credit')}</th></tr></thead>
+          <tbody>${(en.lines || []).map((l) => `<tr>
+            <td><span class="muted">${esc(l.code)}</span> ${esc(l.account_name)}</td>
+            <td class="num">${l.debit ? money(l.debit) : '—'}</td>
+            <td class="num">${l.credit ? money(l.credit) : '—'}</td></tr>`).join('')}</tbody>
+        </table></div>
+      </div>`).join('');
+
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('revenue'), money(d.pnl.incomeTotal), cur())}
+        ${statCard(t('cogs'), money(d.pnl.cogs), cur(), 'warn')}
+        ${statCard(t('netProfit'), money(d.pnl.net), cur(), d.pnl.net >= 0 ? 'ok' : 'warn')}
+        ${statCard(t('totalAssets'), money(d.bs.assetsTotal), cur())}
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap">
+          <div class="field" style="margin:0"><label>${t('from')}</label><input type="date" id="acFrom" value="${acctRange.from || ''}"></div>
+          <div class="field" style="margin:0"><label>${t('to')}</label><input type="date" id="acTo" value="${acctRange.to || ''}"></div>
+          <button class="btn ghost sm" id="acApply">${t('apply')}</button>
+          <div class="spacer"></div>
+          <span class="tag ${d.tb.totals.balanced ? 'ok' : 'red'}">
+            <i class="ti ti-${d.tb.totals.balanced ? 'circle-check' : 'alert-triangle'}"></i>
+            ${d.tb.totals.balanced ? 'القيد متوازن' : 'القيد غير متوازن'}
+          </span>
+        </div>
+      </div>
+      <div class="tabs" id="acTabs">
+        <button class="active" data-tab="tb">${t('trialBalance')}</button>
+        <button data-tab="pnl">${t('incomeStatement')}</button>
+        <button data-tab="bs">${t('balanceSheet')}</button>
+        <button data-tab="coa">${t('chartOfAccounts')}</button>
+        <button data-tab="je">${t('journal')}</button>
+      </div>
+      <div id="acBody">
+        <div class="pane" data-pane="tb">
+          <div class="card"><h3><i class="ti ti-scale"></i>${t('trialBalance')}</h3>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>${t('account')}</th><th class="num">${t('debit')}</th><th class="num">${t('credit')}</th><th class="num">${t('balance')}</th></tr></thead>
+              <tbody>${tbRows || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}
+                <tr><td><b>${t('total')}</b></td><td class="num"><b>${money(d.tb.totals.debit)}</b></td>
+                <td class="num"><b>${money(d.tb.totals.credit)}</b></td><td></td></tr>
+              </tbody></table></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="pnl" hidden>
+          <div class="grid g2">
+            <div class="card"><h3><i class="ti ti-trending-up"></i>${t('revenue')}</h3>
+              <table><tbody>${d.pnl.income.map(pnlRow).join('') || `<tr><td class="empty">${t('noData')}</td></tr>`}
+                <tr><td><b>${t('total')}</b></td><td class="num"><b>${money(d.pnl.incomeTotal)}</b></td></tr></tbody></table>
+            </div>
+            <div class="card"><h3><i class="ti ti-trending-down"></i>${t('expenses')}</h3>
+              <table><tbody>${d.pnl.expense.map(pnlRow).join('') || `<tr><td class="empty">${t('noData')}</td></tr>`}
+                <tr><td><b>${t('total')}</b></td><td class="num"><b>${money(d.pnl.expenseTotal)}</b></td></tr></tbody></table>
+            </div>
+          </div>
+          <div class="card"><h3><i class="ti ti-report-analytics"></i>${t('incomeStatement')}</h3>
+            <table><tbody>
+              <tr><td>${t('revenue')}</td><td class="num">${money(d.pnl.incomeTotal)}</td></tr>
+              <tr><td>${t('cogs')}</td><td class="num">${money(-d.pnl.cogs)}</td></tr>
+              <tr><td><b>${t('grossProfit')}</b></td><td class="num"><b>${money(d.pnl.gross)}</b></td></tr>
+              <tr><td>${t('expensesTotal')}</td><td class="num">${money(-(d.pnl.expenseTotal - d.pnl.cogs))}</td></tr>
+              <tr><td><b>${t('netProfit')}</b></td><td class="num"><b>${money(d.pnl.net)}</b></td></tr>
+              <tr><td>${t('margin')}</td><td class="num">${d.pnl.margin}%</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <div class="pane" data-pane="bs" hidden>
+          <div class="grid g2">
+            <div class="card"><h3><i class="ti ti-building-bank"></i>${acctType('asset')}</h3>${bsBlock(acctType('asset'), d.bs.assets, d.bs.assetsTotal)}</div>
+            <div class="card"><h3><i class="ti ti-receipt-2"></i>${acctType('liability')} + ${acctType('equity')}</h3>
+              ${bsBlock(acctType('liability'), d.bs.liabilities, d.bs.liabilitiesTotal)}
+              ${bsBlock(acctType('equity'), [...d.bs.equity, { code: '3999', name: t('retainedEarnings') + ' (' + t('netProfit') + ')', amount: d.bs.netProfit }], d.bs.equityTotal)}
+            </div>
+          </div>
+          <div class="card"><div class="row"><span class="tag ${d.bs.balanced ? 'ok' : 'red'}">
+            ${d.bs.balanced ? 'الميزانية متوازنة' : 'الميزانية غير متوازنة'}</span>
+            <div class="spacer"></div>
+            <span class="muted">${t('totalAssets')}: <b>${money(d.bs.assetsTotal)}</b> · ${acctType('liability')} + ${acctType('equity')}: <b>${money(d.bs.liabilitiesTotal + d.bs.equityTotal)}</b></span>
+          </div></div>
+        </div>
+        <div class="pane" data-pane="coa" hidden>
+          <div class="card"><h3><i class="ti ti-list-details"></i>${t('chartOfAccounts')}</h3>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>${t('code')}</th><th>${t('account')}</th><th>${t('type')}</th><th class="num">${t('debit')}</th><th class="num">${t('credit')}</th><th class="num">${t('balance')}</th></tr></thead>
+              <tbody>${coaRows}</tbody></table></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="je" hidden>
+          <div class="row" style="margin-bottom:10px"><h3 style="margin:0"><i class="ti ti-notebook"></i>${t('journal')}</h3>
+            <div class="spacer"></div>
+            ${can('settings.manage') ? `<button class="btn primary sm" id="acNewEntry"><i class="ti ti-plus"></i>${t('manualEntry')}</button>` : ''}</div>
+          ${jeCards || `<div class="card"><div class="empty">${t('noData')}</div></div>`}
+        </div>
+      </div>`;
+
+    return {
+      title: t('accounting'),
+      html,
+      bind: () => {
+        const tabs = document.getElementById('acTabs');
+        const body = document.getElementById('acBody');
+        if (tabs && body) {
+          tabs.querySelectorAll('button').forEach((b) => {
+            b.onclick = () => {
+              tabs.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+              b.classList.add('active');
+              body.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+            };
+          });
+        }
+        const applyBtn = document.getElementById('acApply');
+        if (applyBtn) {
+          applyBtn.onclick = () => {
+            acctRange = {
+              from: (document.getElementById('acFrom') || {}).value || '',
+              to: (document.getElementById('acTo') || {}).value || ''
+            };
+            render();
+          };
+        }
+        const newBtn = document.getElementById('acNewEntry');
+        if (newBtn) newBtn.onclick = () => openManualEntry(() => render());
+      }
+    };
+  }
+  function openManualEntry(after) {
+    openModal(`<h2>${t('manualEntry')}</h2>
+      <div class="field"><label>${t('date')}</label><input type="date" id="meDate" value="${new Date().toISOString().slice(0, 10)}"></div>
+      <div class="field"><label>${t('description')}</label><input id="meMemo" placeholder="${t('description')}"></div>
+      <div id="meLines"></div>
+      <button class="btn ghost sm" id="meAdd"><i class="ti ti-plus"></i>${t('addItem')}</button>
+      <div class="row" style="margin-top:14px"><div class="spacer"></div>
+        <button class="btn ghost" data-close>${t('cancel')}</button>
+        <button class="btn primary" id="meSave">${t('save')}</button></div>`);
+    const wrap = document.getElementById('meLines');
+    const addLine = () => {
+      const div = document.createElement('div');
+      div.className = 'row';
+      div.style.cssText = 'gap:6px;margin-bottom:6px';
+      div.innerHTML = `<input class="ac-code" placeholder="${t('code')}" style="width:80px">
+        <input class="ac-dr" type="number" step="0.01" placeholder="${t('debit')}" style="width:100px">
+        <input class="ac-cr" type="number" step="0.01" placeholder="${t('credit')}" style="width:100px">`;
+      wrap.appendChild(div);
+    };
+    addLine(); addLine();
+    document.getElementById('meAdd').onclick = addLine;
+    document.getElementById('meSave').onclick = async () => {
+      const lines = Array.from(wrap.children).map((row) => ({
+        code: row.querySelector('.ac-code').value.trim(),
+        debit: Number(row.querySelector('.ac-dr').value || 0),
+        credit: Number(row.querySelector('.ac-cr').value || 0)
+      })).filter((l) => l.code && (l.debit || l.credit));
+      try {
+        await api('/api/accounting/journal', { method: 'POST', body: {
+          entry_date: document.getElementById('meDate').value,
+          memo: document.getElementById('meMemo').value,
+          lines
+        } });
+        closeModal();
+        if (after) after();
+      } catch (err) { alert(err.code === 'unbalanced_entry' ? 'القيد غير متوازن — المدين لازم يساوي الدائن' : errMsg(err)); }
+    };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3293,6 +3524,7 @@
     { path: '/app/branches', key: 'branches', cap: 'inventory.read', fn: viewBranches },
     { path: '/app/expenses', key: 'expenses', cap: 'reports.read', fn: viewExpensesV6 },
     { path: '/app/financials', key: 'financials', cap: 'reports.read', fn: viewFinancials },
+    { path: '/app/accounting', key: 'accounting', cap: 'accounting.read', fn: viewAccounting },
     { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomersV3 },
     { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliersV6 },
     { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },
