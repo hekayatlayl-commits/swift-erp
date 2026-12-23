@@ -6,4 +6,9 @@ TOKEN=$(cat /workspace/.swift-deploy-token)
 HOOK=$(cat /workspace/.swift-deploy-hook)
 git push "https://${TOKEN}@github.com/hekayatlayl-commits/swift-erp.git" master:main
 sleep 2
-curl -s -X POST "$HOOK" -o /dev/null -w 'deploy-hook:%{http_code}\n'
+out=$(curl -s -X POST "$HOOK")
+echo "deploy-hook: $out"
+case "$out" in
+  *'"deploy"'*) : ;;
+  *) echo "WARNING: no deploy created (hook dropped it — a build was probably in progress). Re-run ./deploy.sh in a minute." ;;
+esac
