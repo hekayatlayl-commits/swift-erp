@@ -1458,6 +1458,110 @@ app.get('/api/reports/aging', requireCap('reports.read'), wrap(async (req, res) 
 app.get('/api/reports/profit', requireCap('reports.read'), wrap(async (req, res) => {
   const from = req.query.from || null;
   const to = req.query.to || null;
+  const bounds = `($1::date IS NULL OR e.entry_date >= $1::date) AND ($2::date IS NULL OR e.entry_date <= $2::date)`;
+  const { rows: byProduct } = await db.pool.query(
+    `SELECT si.name,
+            sum(si.qty)::float8 AS qty,
+            sum(si.total)::float8 AS revenue,
+            sum(si.cost * si.qty)::float8 AS cost,
+            (sum(si.total) - sum(si.cost * si.qty))::float8 AS profit
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE s.status = 'completed'
+       AND ($1::date IS NULL OR s.created_at::date >= $1::date)
+       AND ($2::date IS NULL OR s.created_at::date <= $2::date)
+     GROUP BY si.name ORDER BY profit DESC LIMIT 60`,
+    [from, to]
+  );
+  const { rows: byBranch } = await db.pool.query(
+    `SELECT b.id, b.name,
+       coalesce(sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE 0 END), 0)::float8 AS revenue,
+       coalesce(sum(CASE WHEN a.code = '5100' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS cogs,
+       coalesce(sum(CASE WHEN a.type = 'expense' AND a.code <> '5100' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS expenses,
+       coalesce(sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE 0 END), 0)::float8
+         - coalesce(sum(CASE WHEN a.code = '5100' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS gross,
+       coalesce(sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE 0 END), 0)::float8
+         - coalesce(sum(CASE WHEN a.type = 'expense' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS net,
+       count(DISTINCT CASE WHEN a.type = 'income' THEN e.ref END)::int AS invoices
+     FROM branches b
+     LEFT JOIN journal_entries e ON e.branch_id = b.id AND ${bounds}
+     LEFT JOIN journal_lines l ON l.entry_id = e.id
+     LEFT JOIN accounts a ON a.id = l.account_id
+     GROUP BY b.id, b.name ORDER BY net DESC`,
+    [from, to]
+  );
+  const { rows: unassigned } = await db.pool.query(
+    `SELECT coalesce(sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE 0 END), 0)::float8 AS revenue,
+            coalesce(sum(CASE WHEN a.code = '5100' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS cogs,
+            coalesce(sum(CASE WHEN a.type = 'expense' AND a.code <> '5100' THEN l.debit - l.credit ELSE 0 END), 0)::float8 AS expenses
+     FROM journal_entries e
+     JOIN journal_lines l ON l.entry_id = e.id
+     JOIN accounts a ON a.id = l.account_id
+     WHERE e.branch_id IS NULL AND ${bounds}`,
+    [from, to]
+  );
+  const u = unassigned[0] || { revenue: 0, cogs: 0, expenses: 0 };
+  const branches = byBranch.map((b) => ({ ...b, net: round2(num(b.net)) }));
+  const totals = {
+    revenue: round2(branches.reduce((x, b) => x + num(b.revenue), 0) + num(u.revenue)),
+    cogs: round2(branches.reduce((x, b) => x + num(b.cogs), 0) + num(u.cogs)),
+    expenses: round2(branches.reduce((x, b) => x + num(b.expenses), 0) + num(u.expenses)),
+    profit: round2(byProduct.reduce((x, r) => x + num(r.profit), 0))
+  };
+  totals.gross = round2(totals.revenue - totals.cogs);
+  totals.net = round2(totals.revenue - totals.cogs - totals.expenses);
+  res.json({ byProduct, byBranch: branches, unassigned: { revenue: num(u.revenue), cogs: num(u.cogs), expenses: num(u.expenses), net: round2(num(u.revenue) - num(u.cogs) - num(u.expenses)) }, totals });
+}));
+
+app.get('/api/reports/aging', requireCap('reports.read'), wrap(async (req, res) => {
+  const asOf = req.query.as_of || null;
+  const bucketSql = (alias) => `CASE
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 30) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 30) THEN 'b30'
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 60) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 60) THEN 'b60'
+      WHEN ($1::date IS NULL AND current_date - ${alias}.doc_date <= 90) OR ($1::date IS NOT NULL AND $1::date - ${alias}.doc_date <= 90) THEN 'b90'
+      ELSE 'b90p' END`;
+  const { rows: customers } = await db.pool.query(
+    `WITH d AS (
+       SELECT c.id, c.name, c.phone, (s.total - s.paid)::float8 AS due, s.created_at::date AS doc_date
+       FROM sales s JOIN customers c ON c.id = s.customer_id
+       WHERE s.status = 'completed' AND s.total - s.paid > 0.004
+     )
+     SELECT id, name, phone,
+       sum(CASE WHEN ${bucketSql('d')} = 'b30' THEN due ELSE 0 END)::float8 AS b30,
+       sum(CASE WHEN ${bucketSql('d')} = 'b60' THEN due ELSE 0 END)::float8 AS b60,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90' THEN due ELSE 0 END)::float8 AS b90,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90p' THEN due ELSE 0 END)::float8 AS b90p,
+       sum(due)::float8 AS total
+     FROM d GROUP BY id, name, phone ORDER BY total DESC`,
+    [asOf]
+  );
+  const { rows: suppliers } = await db.pool.query(
+    `WITH d AS (
+       SELECT s.id, s.name, (p.total - p.paid)::float8 AS due, coalesce(p.received_at, p.created_at)::date AS doc_date
+       FROM purchases p JOIN suppliers s ON s.id = p.supplier_id
+       WHERE p.status = 'received' AND p.total - p.paid > 0.004
+     )
+     SELECT id, name,
+       sum(CASE WHEN ${bucketSql('d')} = 'b30' THEN due ELSE 0 END)::float8 AS b30,
+       sum(CASE WHEN ${bucketSql('d')} = 'b60' THEN due ELSE 0 END)::float8 AS b60,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90' THEN due ELSE 0 END)::float8 AS b90,
+       sum(CASE WHEN ${bucketSql('d')} = 'b90p' THEN due ELSE 0 END)::float8 AS b90p,
+       sum(due)::float8 AS total
+     FROM d GROUP BY id, name ORDER BY total DESC`,
+    [asOf]
+  );
+  const sumOf = (list) => ({
+    b30: round2(list.reduce((x, r) => x + num(r.b30), 0)),
+    b60: round2(list.reduce((x, r) => x + num(r.b60), 0)),
+    b90: round2(list.reduce((x, r) => x + num(r.b90), 0)),
+    b90p: round2(list.reduce((x, r) => x + num(r.b90p), 0)),
+    total: round2(list.reduce((x, r) => x + num(r.total), 0))
+  });
+  res.json({ customers, suppliers, customerTotals: sumOf(customers), supplierTotals: sumOf(suppliers), asOf: asOf || null });
+}));
+
+app.get('/api/reports/profit', requireCap('reports.read'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
   const bounds = `($1::date IS NULL OR s.created_at::date >= $1::date) AND ($2::date IS NULL OR s.created_at::date <= $2::date)`;
   const { rows: byProduct } = await db.pool.query(
     `SELECT si.name,
@@ -1909,7 +2013,7 @@ app.post('/api/payroll/:id/pay', requireCap('users.manage'), wrap(async (req, re
       userId: req.user.id,
       lines: [
         { code: '2300', debit: num(run.total), memo: 'رواتب مستحقة' },
-        { code: '1100', credit: num(run.total), memo: 'صرف نقدي' }
+        { code: '1110', credit: num(run.total), memo: 'تحويل بنكي' }
       ]
     });
     await client.query(`UPDATE payroll_runs SET status = 'paid', paid_at = now() WHERE id = $1`, [run.id]);
