@@ -1426,7 +1426,7 @@ app.get('/api/hr/commissions', requireCap('users.manage'), wrap(async (req, res)
      )
      SELECT e.id, e.name, e.position, e.salary::float8, e.commission_percent::float8, b.name AS branch_name,
             coalesce(s.invoices, 0) AS invoices, coalesce(s.sales, 0)::float8 AS sales,
-            round(coalesce(s.sales, 0) * e.commission_percent / 100.0, 2)::float8 AS commission
+            round((coalesce(s.sales, 0) * e.commission_percent / 100.0)::numeric, 2)::float8 AS commission
      FROM employees e
      LEFT JOIN s ON s.user_id = e.user_id
      LEFT JOIN branches b ON b.id = e.branch_id
