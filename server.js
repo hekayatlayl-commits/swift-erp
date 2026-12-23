@@ -688,7 +688,8 @@ app.post('/api/sales', requireCap('sales.write'), wrap(async (req, res) => {
     }
     await db.accounting.postJournal(client, {
       date: new Date(), memo: `فاتورة بيع ${number}`, source: 'sale', ref: number,
-      branchId, userId: req.user.id, lines: db.accounting.saleLines(sale.rows[0])
+      branchId, userId: req.user.id,
+      lines: db.accounting.saleLines(sale.rows[0], prepared.reduce((x, it) => x + (it.isService ? 0 : it.cost * it.qty), 0))
     });
     await client.query('COMMIT');
     const items = await db.pool.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [sale.rows[0].id]);
@@ -1722,6 +1723,21 @@ app.post('/api/accounting/accounts', requireCap('settings.manage'), wrap(async (
     [code, name, req.body.name_en || null, type, !!req.body.is_cash]
   );
   res.json({ account: rows[0] });
+}));
+
+app.post('/api/accounting/rebuild', requireCap('settings.manage'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await db.accounting.rebuild(client);
+    await client.query('COMMIT');
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }));
 
 app.post('/api/accounting/backfill', requireCap('settings.manage'), wrap(async (req, res) => {
