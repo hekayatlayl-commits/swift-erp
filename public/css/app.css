@@ -140,7 +140,10 @@ tbody tr:hover{background:var(--grey)}
 
 /* charts */
 .chart{display:flex; align-items:flex-end; gap:6px; height:150px; padding-top:8px}
-.chart .bar{flex:1; background:linear-gradient(180deg,var(--orange-2),var(--orange)); border-radius:6px 6px 2px 2px; min-height:3px; position:relative}
+.chart .bar{flex:1; max-width:56px; background:linear-gradient(180deg,var(--orange-2),var(--orange)); border-radius:6px 6px 2px 2px; min-height:3px; position:relative}
+.chart-note{display:flex; flex-direction:column; gap:6px; padding:22px 8px; align-items:center; justify-content:center; min-height:120px; text-align:center}
+.chart-note b{font-size:26px; font-weight:800}
+.chart-note span{color:var(--soft); font-size:13px}
 .chart .bar span{position:absolute; inset:auto 0 -20px 0; text-align:center; font-size:10px; color:var(--soft); white-space:nowrap}
 .bar-list{display:grid; gap:10px}
 .bar-row{display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:13.5px}
