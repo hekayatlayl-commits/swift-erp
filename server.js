@@ -1992,6 +1992,53 @@ app.get('/:lang(ar|en)', wrap(async (req, res) => {
   res.type('html').send(site.page(lang, settings));
 }));
 
+/* ---------------- store orders ---------------- */
+
+app.get('/api/orders', requireCap('sales.read'), wrap(async (req, res) => {
+  const params = [];
+  let where = `s.channel = 'store'`;
+  if (req.query.status && ['new', 'preparing', 'delivered', 'cancelled'].includes(req.query.status)) {
+    params.push(req.query.status);
+    where += ` AND s.fulfillment = $${params.length}`;
+  }
+  const { rows } = await db.pool.query(
+    `SELECT s.id, s.number, s.total::float8, s.tax::float8, s.created_at, s.fulfillment, s.status,
+            s.customer_address, s.note, c.name AS customer_name, c.phone AS customer_phone,
+            (SELECT count(*)::int FROM sale_items si WHERE si.sale_id = s.id) AS items_count
+     FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
+     WHERE ${where} ORDER BY s.id DESC LIMIT 100`,
+    params
+  );
+  const counts = { new: 0, preparing: 0, delivered: 0, cancelled: 0 };
+  const all = await db.pool.query(
+    `SELECT fulfillment, count(*)::int AS c FROM sales WHERE channel = 'store' GROUP BY fulfillment`
+  );
+  all.rows.forEach((r) => { if (r.fulfillment in counts) counts[r.fulfillment] = r.c; });
+  res.json({ orders: rows, counts });
+}));
+
+app.get('/api/orders/:id', requireCap('sales.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT s.*, c.name AS customer_name, c.phone AS customer_phone FROM sales s
+     LEFT JOIN customers c ON c.id = s.customer_id WHERE s.id = $1 AND s.channel = 'store'`,
+    [req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  const items = await db.pool.query('SELECT name, qty::float8, price::float8, total::float8 FROM sale_items WHERE sale_id = $1', [rows[0].id]);
+  res.json({ order: rows[0], items: items.rows });
+}));
+
+app.post('/api/orders/:id/status', requireCap('sales.write'), wrap(async (req, res) => {
+  const next = String(req.body.fulfillment || '');
+  if (!['new', 'preparing', 'delivered', 'cancelled'].includes(next)) return res.status(400).json({ error: 'invalid_status' });
+  const { rows } = await db.pool.query(
+    `UPDATE sales SET fulfillment = $1 WHERE id = $2 AND channel = 'store' RETURNING id, number, fulfillment`,
+    [next, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ order: rows[0] });
+}));
+
 /* ---------------- public storefront ---------------- */
 
 async function storeProducts() {
@@ -2056,9 +2103,9 @@ app.post('/api/store/checkout', wrap(async (req, res) => {
     const number = `WEB-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
     const note = ['طلب متجر إلكتروني', customer.address ? 'العنوان: ' + customer.address : '', customer.note ? 'ملاحظات: ' + customer.note : ''].filter(Boolean).join(' — ');
     const sale = await client.query(
-      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping)
-       VALUES ($1,$2,NULL,$3,0,$4,$5,0,0,'credit','completed',$6,$7,0) RETURNING *`,
-      [number, customerId, subtotal, tax, total, note, branch]
+      `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping, channel, fulfillment, customer_address)
+       VALUES ($1,$2,NULL,$3,0,$4,$5,0,0,'credit','completed',$6,$7,0,'store','new',$8) RETURNING *`,
+      [number, customerId, subtotal, tax, total, note, branch, String(customer.address || '')]
     );
     let cogs = 0;
     for (const it of prepared) {

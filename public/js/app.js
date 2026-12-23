@@ -3683,6 +3683,57 @@
     };
   }
 
+
+  /* ---------- store orders ---------- */
+  let orderFilter = '';
+  async function viewOrders() {
+    const d = await api('/api/orders' + (orderFilter ? '?status=' + orderFilter : ''));
+    const label = (st) => t(st === 'new' ? 'orderNew' : st === 'preparing' ? 'orderPreparing' : st === 'delivered' ? 'orderDelivered' : 'orderCancelled');
+    const tagCls = (st) => st === 'delivered' ? 'ok' : st === 'cancelled' ? 'red' : st === 'preparing' ? 'orange' : '';
+    const nextOf = (st) => (st === 'new' ? 'preparing' : st === 'preparing' ? 'delivered' : null);
+    const rows = (d.orders || []).map((o) => `<tr>
+        <td><strong>${esc(o.number)}</strong><div class="muted" style="font-size:11px">${fmtDate(o.created_at)}</div></td>
+        <td>${esc(o.customer_name || '—')}<div class="muted" style="font-size:11px">${esc(o.customer_phone || '')}</div></td>
+        <td class="muted" style="font-size:12px">${esc((o.customer_address || '—').slice(0, 60))}</td>
+        <td class="num">${o.items_count}</td>
+        <td class="num">${money(o.total)}</td>
+        <td><span class="tag ${tagCls(o.fulfillment)}">${label(o.fulfillment || 'new')}</span></td>
+        <td class="num">${nextOf(o.fulfillment) ? `<button class="btn sm primary" data-next="${o.id}" data-to="${nextOf(o.fulfillment)}">${label(nextOf(o.fulfillment))}</button>` : ''}
+          ${o.fulfillment !== 'cancelled' && o.fulfillment !== 'delivered' ? `<button class="btn sm ghost" data-next="${o.id}" data-to="cancelled"><i class="ti ti-x"></i></button>` : ''}</td>
+      </tr>`).join('');
+    const chips = [['', t('all')], ['new', t('orderNew')], ['preparing', t('orderPreparing')], ['delivered', t('orderDelivered')], ['cancelled', t('orderCancelled')]];
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('orderNew'), d.counts.new || 0, '')}
+        ${statCard(t('orderPreparing'), d.counts.preparing || 0, '')}
+        ${statCard(t('orderDelivered'), d.counts.delivered || 0, '', 'ok')}
+        ${statCard(t('orderCancelled'), d.counts.cancelled || 0, '', 'warn')}
+      </div>
+      <div class="tabs" id="orTabs">${chips.map(([v, l]) => `<button data-st="${v}" class="${orderFilter === v ? 'active' : ''}">${l}</button>`).join('')}</div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th>${t('invoiceNo')}</th><th>${t('customer')}</th><th>${t('address')}</th><th class="num">${t('items')}</th><th class="num">${t('total')}</th><th>${t('status')}</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7" class="empty">${t('noData')}</td></tr>`}</tbody>
+      </table></div></div>`;
+    return {
+      title: t('storeOrders'),
+      html,
+      bind: () => {
+        document.querySelectorAll('#orTabs button').forEach((b) => {
+          b.onclick = () => { orderFilter = b.dataset.st; render(); };
+        });
+        document.querySelectorAll('[data-next]').forEach((b) => {
+          b.onclick = async () => {
+            b.disabled = true;
+            try {
+              await api('/api/orders/' + b.dataset.next + '/status', { method: 'POST', body: { fulfillment: b.dataset.to } });
+              render();
+            } catch (err) { alert(errMsg(err)); b.disabled = false; }
+          };
+        });
+      }
+    };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3693,6 +3744,7 @@
     { path: '/app/payroll', key: 'payroll', cap: 'users.manage', fn: viewPayroll },
     { path: '/app/approvals', key: 'approvals', cap: 'reports.read', fn: viewApprovals },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
+    { path: '/app/orders', key: 'storeOrders', cap: 'sales.read', fn: viewOrders },
     { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProductsV3 },
     { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },
     { path: '/app/purchases', key: 'purchases', cap: 'purchases.read', fn: viewPurchasesV3 },
