@@ -1367,6 +1367,52 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
   });
 }));
 
+app.get('/api/reports/vat', requireCap('reports.read'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
+  const bounds = `($1::date IS NULL OR x.doc_date >= $1::date) AND ($2::date IS NULL OR x.doc_date <= $2::date)`;
+  const { rows } = await db.pool.query(
+    `WITH x AS (
+       SELECT 'sale' AS kind, s.number AS ref, s.created_at::date AS doc_date, c.name AS party,
+              (s.total - s.tax)::float8 AS net, s.tax::float8 AS tax
+       FROM sales s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.status = 'completed'
+       UNION ALL
+       SELECT 'purchase', p.number, coalesce(p.received_at, p.created_at)::date, sup.name,
+              (p.total - p.tax)::float8, p.tax::float8
+       FROM purchases p LEFT JOIN suppliers sup ON sup.id = p.supplier_id WHERE p.status = 'received'
+     )
+     SELECT kind, ref, doc_date, party, net, tax FROM x WHERE ${bounds} ORDER BY doc_date DESC, ref DESC LIMIT 500`,
+    [from, to]
+  );
+  const sales = rows.filter((r) => r.kind === 'sale');
+  const purchases = rows.filter((r) => r.kind === 'purchase');
+  const sum = (list, key) => round2(list.reduce((x, r) => x + num(r[key]), 0));
+  const outputTax = sum(sales, 'tax');
+  const inputTax = sum(purchases, 'tax');
+  const { rows: monthly } = await db.pool.query(
+    `WITH x AS (
+       SELECT 'sale' AS kind, s.created_at::date AS doc_date, s.tax::float8 AS tax, (s.total - s.tax)::float8 AS net
+       FROM sales s WHERE s.status = 'completed'
+       UNION ALL
+       SELECT 'purchase', coalesce(p.received_at, p.created_at)::date, p.tax::float8, (p.total - p.tax)::float8
+       FROM purchases p WHERE p.status = 'received'
+     )
+     SELECT to_char(date_trunc('month', doc_date), 'YYYY-MM') AS month,
+       coalesce(sum(CASE WHEN kind = 'sale' THEN tax ELSE 0 END), 0)::float8 AS output_tax,
+       coalesce(sum(CASE WHEN kind = 'purchase' THEN tax ELSE 0 END), 0)::float8 AS input_tax,
+       coalesce(sum(CASE WHEN kind = 'sale' THEN net ELSE 0 END), 0)::float8 AS net_sales,
+       coalesce(sum(CASE WHEN kind = 'purchase' THEN net ELSE 0 END), 0)::float8 AS net_purchases
+     FROM x GROUP BY 1 ORDER BY 1 DESC LIMIT 12`
+  );
+  res.json({
+    outputTax, inputTax, due: round2(outputTax - inputTax),
+    salesNet: sum(sales, 'net'), purchasesNet: sum(purchases, 'net'),
+    salesCount: sales.length, purchasesCount: purchases.length,
+    sales, purchases,
+    monthly: monthly.map((m) => ({ ...m, due: round2(m.output_tax - m.input_tax) }))
+  });
+}));
+
 app.get('/api/reports/cash', requireCap('reports.read'), wrap(async (req, res) => {
   const day = req.query.date || null;
   const scope = await effectiveBranch(req);

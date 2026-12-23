@@ -223,6 +223,7 @@
     { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
     { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'money' },
     { key: 'accounting', path: '/app/accounting', icon: 'ti-scale', cap: 'accounting.read', group: 'money' },
+    { key: 'tax', path: '/app/tax', icon: 'ti-receipt-tax', cap: 'reports.read', group: 'money' },
     { key: 'approvals', path: '/app/approvals', icon: 'ti-checkup-list', cap: 'reports.read', group: 'money' },
     { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'setup' },
     { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'setup' },
@@ -3509,6 +3510,77 @@
     };
   }
 
+
+  /* ---------- tax reports ---------- */
+  let taxRange = { from: '', to: '' };
+  async function viewTax() {
+    const p = new URLSearchParams();
+    if (taxRange.from) p.set('from', taxRange.from);
+    if (taxRange.to) p.set('to', taxRange.to);
+    const d = await api('/api/reports/vat' + (p.toString() ? '?' + p.toString() : ''));
+    const monthRow = (m) => `<tr>
+        <td>${esc(m.month)}</td>
+        <td class="num">${money(m.net_sales)}</td>
+        <td class="num">${money(m.output_tax)}</td>
+        <td class="num">${money(m.input_tax)}</td>
+        <td class="num"><b>${money(m.due)}</b></td></tr>`;
+    const docRow = (r) => `<tr>
+        <td><strong>${esc(r.ref)}</strong><div class="muted" style="font-size:11px">${esc(r.party || '—')}</div></td>
+        <td class="muted">${fmtDate(r.doc_date)}</td>
+        <td class="num">${money(r.net)}</td>
+        <td class="num">${money(r.tax)}</td></tr>`;
+    const html = `
+      <div class="grid g4">
+        ${statCard(t('taxableSales'), money(d.salesNet), cur())}
+        ${statCard(t('outputVat'), money(d.outputTax), cur(), 'warn')}
+        ${statCard(t('inputVat'), money(d.inputTax), cur(), 'ok')}
+        ${statCard(t('vatDue'), money(d.due), cur(), d.due > 0 ? 'warn' : 'ok')}
+      </div>
+      <div class="card">
+        <div class="row" style="align-items:end;gap:8px;flex-wrap:wrap">
+          <div class="field" style="margin:0"><label>${t('from')}</label><input type="date" id="txFrom" value="${taxRange.from || ''}"></div>
+          <div class="field" style="margin:0"><label>${t('to')}</label><input type="date" id="txTo" value="${taxRange.to || ''}"></div>
+          <button class="btn ghost sm" id="txApply">${t('apply')}</button>
+          <div class="spacer"></div>
+          <span class="muted" style="font-size:12px">${t('vatNote')}</span>
+        </div>
+      </div>
+      <div class="card"><h3><i class="ti ti-calendar-stats"></i>${t('vatDue')} — ${t('month')}</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>${t('month')}</th><th class="num">${t('taxableSales')}</th><th class="num">${t('outputVat')}</th><th class="num">${t('inputVat')}</th><th class="num">${t('vatDue')}</th></tr></thead>
+          <tbody>${(d.monthly || []).map(monthRow).join('') || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody>
+        </table></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-receipt"></i>${t('sales')} (${d.salesCount})</h3>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th class="num">${t('subtotal')}</th><th class="num">${t('tax')}</th></tr></thead>
+            <tbody>${(d.sales || []).map(docRow).join('') || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}</tbody>
+          </table></div>
+        </div>
+        <div class="card"><h3><i class="ti ti-truck-delivery"></i>${t('purchases')} (${d.purchasesCount})</h3>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th class="num">${t('subtotal')}</th><th class="num">${t('tax')}</th></tr></thead>
+            <tbody>${(d.purchases || []).map(docRow).join('') || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}</tbody>
+          </table></div>
+        </div>
+      </div>`;
+    return {
+      title: t('taxReports'),
+      html,
+      bind: () => {
+        const b = document.getElementById('txApply');
+        if (b) b.onclick = () => {
+          taxRange = {
+            from: (document.getElementById('txFrom') || {}).value || '',
+            to: (document.getElementById('txTo') || {}).value || ''
+          };
+          render();
+        };
+      }
+    };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3525,6 +3597,7 @@
     { path: '/app/expenses', key: 'expenses', cap: 'reports.read', fn: viewExpensesV6 },
     { path: '/app/financials', key: 'financials', cap: 'reports.read', fn: viewFinancials },
     { path: '/app/accounting', key: 'accounting', cap: 'accounting.read', fn: viewAccounting },
+    { path: '/app/tax', key: 'tax', cap: 'reports.read', fn: viewTax },
     { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomersV3 },
     { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliersV6 },
     { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },
