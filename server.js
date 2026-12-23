@@ -1368,6 +1368,36 @@ app.get('/api/reports/financials', requireCap('reports.read'), wrap(async (req, 
   });
 }));
 
+app.get('/api/reports/cashflow', requireCap('reports.read'), wrap(async (req, res) => {
+  const from = req.query.from || null;
+  const to = req.query.to || null;
+  const opening = await db.pool.query(
+    `SELECT coalesce(sum(l.debit - l.credit), 0)::float8 AS bal
+     FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
+     WHERE a.is_cash = true AND ($1::date IS NOT NULL AND e.entry_date < $1::date)`,
+    [from]
+  );
+  const { rows } = await db.pool.query(
+    `SELECT e.id, e.number, e.entry_date, e.memo, e.source, e.ref, a.code, a.name AS account_name,
+            l.debit::float8, l.credit::float8
+     FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id
+     WHERE a.is_cash = true
+       AND ($1::date IS NULL OR e.entry_date >= $1::date)
+       AND ($2::date IS NULL OR e.entry_date <= $2::date)
+     ORDER BY e.entry_date, e.id, l.id`,
+    [from, to]
+  );
+  const openingBal = round2(num(opening.rows[0].bal));
+  let running = openingBal;
+  const lines = rows.map((r) => {
+    running = round2(running + num(r.debit) - num(r.credit));
+    return { ...r, balance: running };
+  });
+  const inflow = round2(rows.reduce((x, r) => x + num(r.debit), 0));
+  const outflow = round2(rows.reduce((x, r) => x + num(r.credit), 0));
+  res.json({ opening: openingBal, inflow, outflow, closing: round2(openingBal + inflow - outflow), lines });
+}));
+
 app.get('/api/reports/aging', requireCap('reports.read'), wrap(async (req, res) => {
   const asOf = req.query.as_of || null;
   const bucketSql = (alias) => `CASE
