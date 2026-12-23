@@ -429,9 +429,10 @@
       if (!active.length) return `<div class="chart-note"><span>${t('noSales30')}</span></div>`;
       const only = active[0];
       const n = Number(only.count) || 1;
+      const dm = `${String(only.day).slice(8, 10)}/${String(only.day).slice(5, 7)}`;
       const label = S.lang === 'en'
-        ? `${n} invoice${n === 1 ? '' : 's'} on ${fmtDay(only.day)}`
-        : n === 1 ? `فاتورة واحدة يوم ${fmtDay(only.day)}` : n === 2 ? `فاتورتين يوم ${fmtDay(only.day)}` : `${arDigits(n)} فواتير يوم ${fmtDay(only.day)}`;
+        ? `${n} invoice${n === 1 ? '' : 's'} on ${dm}`
+        : n === 1 ? `فاتورة واحدة يوم ${dm}` : n === 2 ? `فاتورتين يوم ${dm}` : `${arDigits(n)} فواتير يوم ${dm}`;
       return `<div class="chart-note"><b>${money(only.total)} ${esc(cur())}</b><span>${label}</span></div>`;
     }
     const max = Math.max.apply(null, series.map((s) => Number(s.total) || 0)) || 1;
