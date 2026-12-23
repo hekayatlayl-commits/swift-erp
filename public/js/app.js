@@ -2728,6 +2728,24 @@
           const text = (await file.text()).replace(/\r/g, '');
           const lines = text.split('\n').filter((l) => l.trim());
           const head = lines.shift().split(',').map((h) => h.trim().toLowerCase());
+          if (key === 'products') {
+            const rows = lines.map((line) => {
+              const cells = line.match(/("[^"]*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());
+              const row = {};
+              head.forEach((h, i) => { row[h] = cells[i] || ''; });
+              return row;
+            });
+            msg.textContent = 'جاري الاستيراد…';
+            try {
+              const out = await api('/api/import/products', { method: 'POST', body: { rows } });
+              msg.textContent = `تم إنشاء ${out.created} صنف · تحديث ${out.updated} · أخطاء ${out.failed.length}`;
+              toast(t('imported'));
+              render();
+            } catch (err) {
+              msg.textContent = errMsg(err);
+            }
+            return;
+          }
           let ok = 0, fail = 0;
           for (const line of lines) {
             const cells = line.match(/("[^"]*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());

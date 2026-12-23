@@ -1923,6 +1923,70 @@ app.post('/api/payroll/:id/pay', requireCap('users.manage'), wrap(async (req, re
   }
 }));
 
+/* ---------------- bulk import ---------------- */
+
+app.post('/api/import/products', requireCap('products.write'), wrap(async (req, res) => {
+  const rows = Array.isArray(req.body.rows) ? req.body.rows : [];
+  if (!rows.length) return res.status(400).json({ error: 'rows_required' });
+  const client = await db.pool.connect();
+  const failed = [];
+  let created = 0;
+  let updated = 0;
+  try {
+    await client.query('BEGIN');
+    const catCache = new Map();
+    for (const [i, raw] of rows.entries()) {
+      const name = String(raw.name || '').trim();
+      if (!name) { failed.push({ row: i + 2, error: 'name_required' }); continue; }
+      try {
+        let categoryId = null;
+        const catName = String(raw.category || '').trim();
+        if (catName) {
+          if (catCache.has(catName)) categoryId = catCache.get(catName);
+          else {
+            const found = await client.query('SELECT id FROM categories WHERE lower(name) = lower($1)', [catName]);
+            if (found.rows[0]) categoryId = found.rows[0].id;
+            else {
+              const ins = await client.query('INSERT INTO categories (name) VALUES ($1) RETURNING id', [catName]);
+              categoryId = ins.rows[0].id;
+            }
+            catCache.set(catName, categoryId);
+          }
+        }
+        const sku = String(raw.sku || '').trim() || null;
+        const existing = sku ? await client.query('SELECT id FROM products WHERE sku = $1', [sku]) : { rows: [] };
+        if (existing.rows[0]) {
+          await client.query(
+            `UPDATE products SET name = $1, price = $2, cost = $3, unit = coalesce($4, unit),
+               category_id = coalesce($5, category_id), barcode = coalesce($6, barcode),
+               qty = CASE WHEN $7::numeric > 0 THEN $7::numeric ELSE qty END
+             WHERE id = $8`,
+            [name, num(raw.price), num(raw.cost), String(raw.unit || '').trim() || null, categoryId,
+             String(raw.barcode || '').trim() || null, num(raw.qty), existing.rows[0].id]
+          );
+          updated++;
+        } else {
+          await client.query(
+            `INSERT INTO products (name, sku, barcode, price, cost, qty, unit, category_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [name, sku, String(raw.barcode || '').trim() || null, num(raw.price), num(raw.cost), num(raw.qty), String(raw.unit || '').trim() || 'pc', categoryId]
+          );
+          created++;
+        }
+      } catch (err) {
+        failed.push({ row: i + 2, error: err.message });
+      }
+    }
+    await client.query('COMMIT');
+    res.json({ created, updated, failed });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 /* ---------------- accounting ---------------- */
 
 const dateBounds = (from, to, col = 'e.entry_date') => {
