@@ -1370,6 +1370,101 @@ app.post('/api/auth/approve', requireAuth, wrap(async (req, res) => {
   res.json({ approved: true, by: u.name, role: u.role });
 }));
 
+/* ---------------- approvals & notifications ---------------- */
+
+app.post('/api/expenses/:id/reject', requireCap('settings.manage'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `UPDATE expenses SET status = 'rejected', approved_by = $1, approved_at = now() WHERE id = $2 RETURNING *`,
+    [req.user.id, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
+  res.json({ expense: rows[0] });
+}));
+
+app.get('/api/approvals', requireCap('reports.read'), wrap(async (req, res) => {
+  const scope = await effectiveBranch(req);
+  const bid = scope.all ? null : scope.id;
+  const pending = await db.pool.query(
+    `SELECT e.*, u.name AS user_name, b.name AS branch_name
+     FROM expenses e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN branches b ON b.id = e.branch_id
+     WHERE e.status = 'pending' AND ($1::int IS NULL OR e.branch_id = $1::int)
+     ORDER BY e.id DESC LIMIT 100`,
+    [bid]
+  );
+  const recent = await db.pool.query(
+    `SELECT e.*, u.name AS user_name FROM expenses e LEFT JOIN users u ON u.id = e.user_id
+     WHERE e.status IN ('approved','rejected') AND e.approved_at > now() - interval '14 days'
+     AND ($1::int IS NULL OR e.branch_id = $1::int)
+     ORDER BY e.approved_at DESC LIMIT 30`,
+    [bid]
+  );
+  const bigSales = await db.pool.query(
+    `SELECT s.number, s.total::float8, s.created_at, u.name AS user_name, s.note
+     FROM sales s LEFT JOIN users u ON u.id = s.user_id
+     WHERE s.status = 'completed' AND s.note ILIKE '%موافقة%' AND s.created_at > now() - interval '30 days'
+     AND ($1::int IS NULL OR s.branch_id = $1::int)
+     ORDER BY s.id DESC LIMIT 20`,
+    [bid]
+  );
+  res.json({ pending: pending.rows, recent: recent.rows, approvedSales: bigSales.rows });
+}));
+
+app.get('/api/notifications', requireAuth, wrap(async (req, res) => {
+  const scope = await effectiveBranch(req);
+  const bid = scope.all ? null : scope.id;
+  const settings = await db.getSettings();
+  const threshold = num(settings.approval_threshold, 5000);
+  const out = [];
+  const q = async (sql, params) => (await db.pool.query(sql, params)).rows;
+
+  const low = await q(
+    `SELECT p.name, p.reorder::float8, coalesce(bs.qty, p.qty)::float8 AS qty
+     FROM products p LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $1
+     WHERE coalesce(p.type,'stock') = 'stock' AND coalesce(bs.qty, p.qty) <= p.reorder
+     ORDER BY coalesce(bs.qty, p.qty) ASC LIMIT 8`,
+    [bid]
+  );
+  low.forEach((r) => out.push({ kind: 'stock', severity: Number(r.qty) <= 0 ? 'high' : 'med', icon: 'ti-alert-triangle',
+    title: Number(r.qty) <= 0 ? 'صنف خلص من المخزون' : 'صنف وصل حد الطلب', detail: `${r.name} — المتاح ${r.qty}`, link: '/app/inventory' }));
+
+  const pend = await q(
+    `SELECT count(*)::int AS c, coalesce(sum(amount),0)::float8 AS total FROM expenses
+     WHERE status = 'pending' AND ($1::int IS NULL OR branch_id = $1::int)`,
+    [bid]
+  );
+  if (pend[0] && pend[0].c > 0) out.push({ kind: 'approval', severity: 'high', icon: 'ti-checkup-list',
+    title: `${pend[0].c} مصروف مستني موافقة`, detail: 'إجمالي ' + pend[0].total.toFixed(2) + ' ' + (settings.currency_symbol || 'EGP'), link: '/app/approvals' });
+
+  const shifts = await q(`SELECT count(*)::int AS c FROM shifts WHERE status = 'open' AND ($1::int IS NULL OR branch_id = $1::int)`, [bid]);
+  if (!shifts[0] || shifts[0].c === 0) out.push({ kind: 'shift', severity: 'med', icon: 'ti-clock-hour-4',
+    title: 'مفيش وردية مفتوحة', detail: 'افتح وردية قبل ما تبدأ البيع', link: '/app/shifts' });
+
+  const credit = await q(
+    `SELECT c.name, coalesce(sum(s.total - s.paid),0)::float8 AS due FROM sales s JOIN customers c ON c.id = s.customer_id
+     WHERE s.status = 'completed' AND s.payment_method IN ('credit','mixed') AND s.total > s.paid
+     AND ($1::int IS NULL OR s.branch_id = $1::int)
+     GROUP BY c.name HAVING coalesce(sum(s.total - s.paid),0) > 0 ORDER BY due DESC LIMIT 5`,
+    [bid]
+  );
+  credit.forEach((r) => out.push({ kind: 'credit', severity: 'med', icon: 'ti-cash-off',
+    title: 'رصيد آجل مستحق', detail: `${r.name} — ${r.due.toFixed(2)}`, link: '/app/customers' }));
+
+  const big = await q(
+    `SELECT number, total::float8 FROM sales WHERE status = 'completed' AND total >= $1
+     AND created_at > now() - interval '3 days' AND ($2::int IS NULL OR branch_id = $2::int)
+     ORDER BY id DESC LIMIT 3`,
+    [threshold, bid]
+  );
+  big.forEach((r) => out.push({ kind: 'sale', severity: 'low', icon: 'ti-receipt',
+    title: 'فاتورة كبيرة اتعملت', detail: `${r.number} — ${r.total.toFixed(2)}`, link: '/app/sales' }));
+
+  const sup = await q(`SELECT name, (opening_balance)::float8 AS bal FROM suppliers WHERE opening_balance > 0 ORDER BY opening_balance DESC LIMIT 3`);
+  sup.forEach((r) => out.push({ kind: 'supplier', severity: 'low', icon: 'ti-truck-delivery',
+    title: 'رصيد مستحق لمورد', detail: `${r.name} — ${r.bal.toFixed(2)}`, link: '/app/suppliers' }));
+
+  res.json({ count: out.length, notifications: out.slice(0, 16) });
+}));
+
 /* ---------------- demo data reset ---------------- */
 
 app.post('/api/demo/reset', requireAuth, wrap(async (req, res) => {

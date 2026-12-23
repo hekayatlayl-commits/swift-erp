@@ -61,7 +61,7 @@
       noPermission: 'You do not have access to this part', low: 'Low', ok: 'In stock', out: 'Out',
       invoiceNo: 'Invoice #', customerName: 'Customer name', creditNeedsCustomer: 'Credit sales need a customer',
       insufficient: 'Not enough stock for this quantity', added: 'Added', updated: 'Updated', deleted: 'Deleted',
-      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart', branches: 'Branches', expenses: 'Expenses', financials: 'Financials', transfer: 'Stock transfer', transfers: 'Transfers', fromBranch: 'From branch', toBranch: 'To branch', cash: 'Cash', cashDrawer: 'Cash drawer', expectedDrawer: 'Expected in drawer', cashIn: 'Cash in', cashOut: 'Cash out', revenue: 'Net revenue', taxCollected: 'Tax collected', discounts: 'Discounts', cogs: 'Cost of goods', netProfit: 'Net profit', expensesTotal: 'Total expenses', margin: 'Margin', amount: 'Amount', description: 'Description', addExpense: 'Add expense', periodFrom: 'From', periodTo: 'To', branch: 'Branch', apply: 'Apply', defaultBranch: 'Default branch', more: 'More', shifts: 'Shifts', returns: 'Returns', import: 'Import sales', hr: 'HR', soon: 'Coming soon', comingSoon: 'This screen is in progress and will be available soon.', hold: 'Hold', saveDraft: 'Save', shipping: 'Shipping', remaining: 'Remaining', dueAmount: 'Amount due', invoiceNoShort: 'Invoice #', export: 'Export', filterBtn: 'Filter', type: 'Type', statusCol: 'Status', imageUrl: 'Product image URL', storeName: 'Store name', storeAddress: 'Address', storePhone: 'Phone', taxNumber: 'Tax number', logo: 'Logo', general: 'General', invoiceSettings: 'Invoice & receipt', currencyTab: 'Currencies', paymentMethods: 'Payment methods', branchesTab: 'Branches', categoriesTab: 'Categories', modulesTab: 'Modules', taxTab: 'Tax', warehousesTab: 'Warehouses', advanced: 'Advanced', addCategory: 'Add category', categories: 'Categories', invoicesCount: 'Invoices', balance: 'Balance', importProducts: 'Import products', downloadTemplate: 'Download template', chooseFile: 'Choose CSV file', importRun: 'Import', imported: 'Imported', heldCarts: 'Held carts', resume: 'Resume'
+      confirmDelete: 'Delete this item?', language: 'العربية', overview: 'Overview', modules: 'Modules', cart: 'Cart', branches: 'Branches', expenses: 'Expenses', financials: 'Financials', transfer: 'Stock transfer', transfers: 'Transfers', fromBranch: 'From branch', toBranch: 'To branch', cash: 'Cash', cashDrawer: 'Cash drawer', expectedDrawer: 'Expected in drawer', cashIn: 'Cash in', cashOut: 'Cash out', revenue: 'Net revenue', taxCollected: 'Tax collected', discounts: 'Discounts', cogs: 'Cost of goods', netProfit: 'Net profit', expensesTotal: 'Total expenses', margin: 'Margin', amount: 'Amount', description: 'Description', addExpense: 'Add expense', periodFrom: 'From', periodTo: 'To', branch: 'Branch', apply: 'Apply', defaultBranch: 'Default branch', more: 'More', shifts: 'Shifts', returns: 'Returns', import: 'Import sales', hr: 'HR', soon: 'Coming soon', comingSoon: 'This screen is in progress and will be available soon.', hold: 'Hold', saveDraft: 'Save', shipping: 'Shipping', remaining: 'Remaining', dueAmount: 'Amount due', invoiceNoShort: 'Invoice #', export: 'Export', filterBtn: 'Filter', type: 'Type', statusCol: 'Status', imageUrl: 'Product image URL', storeName: 'Store name', storeAddress: 'Address', storePhone: 'Phone', taxNumber: 'Tax number', logo: 'Logo', general: 'General', invoiceSettings: 'Invoice & receipt', currencyTab: 'Currencies', paymentMethods: 'Payment methods', branchesTab: 'Branches', categoriesTab: 'Categories', modulesTab: 'Modules', taxTab: 'Tax', warehousesTab: 'Warehouses', advanced: 'Advanced', addCategory: 'Add category', categories: 'Categories', invoicesCount: 'Invoices', balance: 'Balance', importProducts: 'Import products', downloadTemplate: 'Download template', chooseFile: 'Choose CSV file', importRun: 'Import', imported: 'Imported', heldCarts: 'Held carts', resume: 'Resume', approvals: 'Approvals'
     }
   };
 
@@ -222,6 +222,7 @@
     { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'money' },
     { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
     { key: 'expenses', path: '/app/expenses', icon: 'ti-cash-banknote', cap: 'reports.read', group: 'money' },
+    { key: 'approvals', path: '/app/approvals', icon: 'ti-checkup-list', cap: 'reports.read', group: 'money' },
     { key: 'import', path: '/app/import', icon: 'ti-file-import', cap: 'products.write', group: 'setup' },
     { key: 'settings', path: '/app/settings', icon: 'ti-settings', cap: 'settings.manage', group: 'setup' },
     { key: 'users', path: '/app/users', icon: 'ti-shield-lock', cap: 'users.manage', group: 'setup' },
@@ -326,12 +327,16 @@
       if (panel.hidden) return;
       panel.innerHTML = '<div class="muted" style="padding:8px">جاري التحميل…</div>';
       try {
-        const ov = await api('/api/reports/overview?days=30');
-        const items = [];
-        if (ov && ov.lowStock && ov.lowStock.length) items.push(`<div class="notif-row"><i class="ti ti-alert-triangle"></i> ${ov.lowStock.length} صنف وصل حد الطلب</div>`);
-        if (ov && ov.stats && ov.stats.pendingApprovals) items.push(`<div class="notif-row"><i class="ti ti-checkup-list"></i> ${ov.stats.pendingApprovals} عملية مستنية موافقة</div>`);
-        if (S.cfg && !S.cfg.shift) items.push('<div class="notif-row"><i class="ti ti-clock-hour-4"></i> مفيش وردية مفتوحة</div>');
-        panel.innerHTML = items.join('') || '<div class="muted" style="padding:8px">مفيش إشعارات جديدة</div>';
+        const data = await api('/api/notifications');
+        const list = data.notifications || [];
+        panel.innerHTML = `<div class="notif-head"><b>الإشعارات</b><span class="muted">${list.length}</span></div>` + (list.map((n) => `
+          <a class="notif-row sev-${esc(n.severity || 'low')}" href="${esc(n.link)}" data-nav>
+            <i class="ti ${esc(n.icon)}"></i>
+            <span><b>${esc(n.title)}</b><small>${esc(n.detail || '')}</small></span>
+          </a>`).join('') || '<div class="muted" style="padding:8px">مفيش إشعارات جديدة</div>');
+        panel.querySelectorAll('[data-nav]').forEach((a) => {
+          a.onclick = (ev) => { ev.preventDefault(); panel.hidden = true; navigate(a.getAttribute('href')); };
+        });
       } catch (e) { panel.innerHTML = '<div class="muted" style="padding:8px">تعذر التحميل</div>'; }
     };
     document.addEventListener('click', (ev) => {
@@ -2595,6 +2600,61 @@
   }
 
 
+  /* ---------- approvals center ---------- */
+  async function viewApprovals() {
+    const data = await api('/api/approvals');
+    const pending = data.pending || [];
+    const total = pending.reduce((a, e) => a + Number(e.amount || 0), 0);
+    const canAct = can('settings.manage');
+    const statusTag = (st) => st === 'approved' ? `<span class="tag ok">معتمد</span>` : st === 'rejected' ? `<span class="tag red">مرفوض</span>` : `<span class="tag warn">بانتظار الاعتماد</span>`;
+    const html = `
+      <div class="grid g4">
+        ${statCard('مستني موافقة', pending.length, '', pending.length ? 'warn' : 'ok')}
+        ${statCard('إجمالي المبالغ', money(total), cur())}
+        ${statCard('اتعتمدت آخر 14 يوم', (data.recent || []).filter((x) => x.status === 'approved').length, '', 'ok')}
+        ${statCard('اترفضت آخر 14 يوم', (data.recent || []).filter((x) => x.status === 'rejected').length, '', '')}
+      </div>
+      <div class="card"><h3><i class="ti ti-checkup-list"></i>مصروفات مستنية موافقة</h3>
+        <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>الوصف</th><th>الفرع</th><th>طلبها</th><th>المبلغ</th><th></th></tr></thead>
+        <tbody>${pending.map((e) => `<tr>
+          <td class="muted">${fmtDate(e.spent_on)}</td>
+          <td>${esc(e.category || '—')}</td>
+          <td>${esc(e.description || '—')}${e.reference ? `<div class="muted" style="font-size:11px">${esc(e.reference)}</div>` : ''}</td>
+          <td>${esc(e.branch_name || '—')}</td>
+          <td>${esc(e.user_name || '—')}</td>
+          <td class="num"><b>${money(e.amount)}</b></td>
+          <td class="num">${canAct ? `<button class="btn sm primary" data-ok="${e.id}">اعتماد</button> <button class="btn sm danger" data-no="${e.id}">رفض</button>` : statusTag(e.status)}</td>
+        </tr>`).join('') || `<tr><td colspan="7" class="empty">مفيش حاجة مستنية موافقة دلوقتي</td></tr>`}</tbody></table></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3><i class="ti ti-history"></i>آخر القرارات</h3>
+          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>المبلغ</th><th>الحالة</th></tr></thead>
+          <tbody>${(data.recent || []).map((e) => `<tr><td class="muted">${fmtDate(e.approved_at)}</td><td>${esc(e.category || '')} — ${esc(e.description || '')}</td>
+            <td class="num">${money(e.amount)}</td><td>${statusTag(e.status)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${t('noData')}</td></tr>`}</tbody></table></div>
+        </div>
+        <div class="card"><h3><i class="ti ti-receipt"></i>فواتير كبيرة اتعملت بموافقة</h3>
+          <div class="tbl-wrap"><table><thead><tr><th>الفاتورة</th><th>المبلغ</th><th>الكاشير</th><th>${t('date')}</th></tr></thead>
+          <tbody>${(data.approvedSales || []).map((s) => `<tr><td class="num">${esc(s.number)}</td><td class="num">${money(s.total)}</td>
+            <td>${esc(s.user_name || '—')}</td><td class="muted">${fmtDate(s.created_at)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">مفيش فواتير كبيرة محتاجة موافقة</td></tr>`}</tbody></table></div>
+        </div>
+      </div>`;
+    const bind = () => {
+      document.querySelectorAll('[data-ok]').forEach((b) => {
+        b.onclick = async () => {
+          try { await api('/api/expenses/' + b.getAttribute('data-ok') + '/approve', { method: 'POST' }); toast('اتعتمد'); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+      document.querySelectorAll('[data-no]').forEach((b) => {
+        b.onclick = async () => {
+          try { await api('/api/expenses/' + b.getAttribute('data-no') + '/reject', { method: 'POST' }); toast('اترفض'); render(); }
+          catch (err) { toast(errMsg(err), true); }
+        };
+      });
+    };
+    return { title: 'الموافقات', html, bind };
+  }
+
   /* ================= v5 cashier: split payments, hotkeys, live drawer, approvals ================= */
 
   async function viewPOSV5() {
@@ -3116,6 +3176,7 @@
     { path: '/app/returns', key: 'returns', cap: 'sales.read', fn: viewReturnsV5 },
     { path: '/app/import', key: 'import', cap: 'products.write', fn: viewImportV3 },
     { path: '/app/hr', key: 'hr', cap: 'users.manage', fn: viewHR },
+    { path: '/app/approvals', key: 'approvals', cap: 'reports.read', fn: viewApprovals },
     { path: '/app/sales', key: 'sales', cap: 'sales.read', fn: viewSales },
     { path: '/app/products', key: 'products', cap: 'products.read', fn: viewProductsV3 },
     { path: '/app/inventory', key: 'inventory', cap: 'inventory.read', fn: viewInventory },
