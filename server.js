@@ -2003,7 +2003,8 @@ app.get('/api/orders', requireCap('sales.read'), wrap(async (req, res) => {
   }
   const { rows } = await db.pool.query(
     `SELECT s.id, s.number, s.total::float8, s.tax::float8, s.created_at, s.fulfillment, s.status,
-            s.customer_address, s.note, c.name AS customer_name, c.phone AS customer_phone,
+            coalesce(nullif(s.customer_address,''), c.address) AS customer_address, s.note,
+            c.name AS customer_name, c.phone AS customer_phone,
             (SELECT count(*)::int FROM sale_items si WHERE si.sale_id = s.id) AS items_count
      FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
      WHERE ${where} ORDER BY s.id DESC LIMIT 100`,
@@ -2069,7 +2070,9 @@ app.post('/api/store/checkout', wrap(async (req, res) => {
   const customer = req.body.customer || {};
   const name = String(customer.name || '').trim().slice(0, 120);
   const phone = String(customer.phone || '').trim().slice(0, 40);
+  const address = String(customer.address || '').trim().slice(0, 400);
   if (!name || !phone) return res.status(400).json({ error: 'customer_required' });
+  if (!address) return res.status(400).json({ error: 'address_required' });
   const settings = await db.getSettings();
   const taxRate = num(settings.tax_rate);
   const client = await db.pool.connect();
@@ -2094,9 +2097,9 @@ app.post('/api/store/checkout', wrap(async (req, res) => {
     let customerId;
     if (existing.rows[0]) {
       customerId = existing.rows[0].id;
-      await client.query('UPDATE customers SET name = $1, address = coalesce(nullif($2,\'\'), address) WHERE id = $3', [name, String(customer.address || ''), customerId]);
+      await client.query('UPDATE customers SET name = $1, address = coalesce(nullif($2,\'\'), address) WHERE id = $3', [name, address, customerId]);
     } else {
-      const ins = await client.query('INSERT INTO customers (name, phone, address) VALUES ($1,$2,$3) RETURNING id', [name, phone, String(customer.address || '')]);
+      const ins = await client.query('INSERT INTO customers (name, phone, address) VALUES ($1,$2,$3) RETURNING id', [name, phone, address]);
       customerId = ins.rows[0].id;
     }
     const seq = await client.query(`SELECT nextval('sale_no_seq') AS n`);
@@ -2105,7 +2108,7 @@ app.post('/api/store/checkout', wrap(async (req, res) => {
     const sale = await client.query(
       `INSERT INTO sales (number, customer_id, user_id, subtotal, discount, tax, total, paid, change_due, payment_method, status, note, branch_id, shipping, channel, fulfillment, customer_address)
        VALUES ($1,$2,NULL,$3,0,$4,$5,0,0,'credit','completed',$6,$7,0,'store','new',$8) RETURNING *`,
-      [number, customerId, subtotal, tax, total, note, branch, String(customer.address || '')]
+      [number, customerId, subtotal, tax, total, note, branch, address]
     );
     let cogs = 0;
     for (const it of prepared) {

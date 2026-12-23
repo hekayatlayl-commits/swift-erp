@@ -3692,7 +3692,7 @@
     const tagCls = (st) => st === 'delivered' ? 'ok' : st === 'cancelled' ? 'red' : st === 'preparing' ? 'orange' : '';
     const nextOf = (st) => (st === 'new' ? 'preparing' : st === 'preparing' ? 'delivered' : null);
     const rows = (d.orders || []).map((o) => `<tr>
-        <td><strong>${esc(o.number)}</strong><div class="muted" style="font-size:11px">${fmtDate(o.created_at)}</div></td>
+        <td><strong class="ordno">${esc(o.number)}</strong><div class="muted" style="font-size:11px">${fmtDate(o.created_at)}</div></td>
         <td>${esc(o.customer_name || '—')}<div class="muted" style="font-size:11px">${esc(o.customer_phone || '')}</div></td>
         <td class="muted" style="font-size:12px">${esc((o.customer_address || '—').slice(0, 60))}</td>
         <td class="num">${o.items_count}</td>
