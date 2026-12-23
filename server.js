@@ -1617,6 +1617,150 @@ app.get('/api/notifications', requireAuth, wrap(async (req, res) => {
   res.json({ count: out.length, notifications: out.slice(0, 16) });
 }));
 
+/* ---------------- payroll ---------------- */
+
+async function payrollPreview(period) {
+  const from = `${period}-01`;
+  const { rows } = await db.pool.query(
+    `WITH s AS (
+       SELECT user_id, count(*)::int AS invoices, coalesce(sum(total),0)::float8 AS sales
+       FROM sales WHERE status = 'completed'
+         AND created_at::date >= $1::date AND created_at::date < ($1::date + interval '1 month')
+       GROUP BY user_id
+     )
+     SELECT e.id AS employee_id, e.name, e.position, e.salary::float8 AS base,
+            round((coalesce(s.sales, 0) * e.commission_percent / 100.0)::numeric, 2)::float8 AS commission,
+            coalesce(s.sales, 0)::float8 AS sales, coalesce(s.invoices, 0) AS invoices,
+            e.commission_percent::float8 AS commission_percent
+     FROM employees e LEFT JOIN s ON s.user_id = e.user_id
+     WHERE e.active = true ORDER BY e.name`,
+    [from]
+  );
+  return rows.map((r) => ({ ...r, bonus: 0, deduction: 0, net: round2(r.base + r.commission) }));
+}
+
+app.get('/api/payroll', requireCap('users.manage'), wrap(async (req, res) => {
+  const period = /^\d{4}-\d{2}$/.test(String(req.query.period || '')) ? req.query.period : new Date().toISOString().slice(0, 7);
+  const { rows: runs } = await db.pool.query(
+    `SELECT r.*, (SELECT count(*)::int FROM payroll_lines l WHERE l.run_id = r.id) AS lines_count
+     FROM payroll_runs r ORDER BY r.period DESC LIMIT 24`
+  );
+  const current = runs.find((r) => r.period === period) || null;
+  let lines = [];
+  if (current) {
+    const r = await db.pool.query('SELECT * FROM payroll_lines WHERE run_id = $1 ORDER BY name', [current.id]);
+    lines = r.rows;
+  } else {
+    lines = await payrollPreview(period);
+  }
+  res.json({ period, runs, run: current, lines });
+}));
+
+app.post('/api/payroll/generate', requireCap('users.manage'), wrap(async (req, res) => {
+  const period = String(req.body.period || '');
+  if (!/^\d{4}-\d{2}$/.test(period)) return res.status(400).json({ error: 'invalid_period' });
+  const adjust = Array.isArray(req.body.lines) ? req.body.lines : [];
+  const preview = await payrollPreview(period);
+  if (!preview.length) return res.status(400).json({ error: 'no_employees' });
+  const merged = preview.map((p) => {
+    const a = adjust.find((x) => num(x.employee_id) === p.employee_id) || {};
+    const bonus = round2(num(a.bonus));
+    const deduction = round2(num(a.deduction));
+    return { ...p, bonus, deduction, net: round2(p.base + p.commission + bonus - deduction) };
+  });
+  const total = round2(merged.reduce((x, l) => x + l.net, 0));
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query('SELECT id, status FROM payroll_runs WHERE period = $1', [period]);
+    if (existing.rows[0] && existing.rows[0].status !== 'draft') {
+      throw Object.assign(new Error('payroll_locked'), { status: 400 });
+    }
+    let runId;
+    if (existing.rows[0]) {
+      runId = existing.rows[0].id;
+      await client.query('DELETE FROM payroll_lines WHERE run_id = $1', [runId]);
+      await client.query('UPDATE payroll_runs SET total = $1, note = $2 WHERE id = $3', [total, req.body.note || null, runId]);
+    } else {
+      const r = await client.query(
+        `INSERT INTO payroll_runs (period, status, total, note, created_by) VALUES ($1,'draft',$2,$3,$4) RETURNING id`,
+        [period, total, req.body.note || null, req.user.id]
+      );
+      runId = r.rows[0].id;
+    }
+    for (const l of merged) {
+      await client.query(
+        `INSERT INTO payroll_lines (run_id, employee_id, name, position, base, commission, bonus, deduction, net)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [runId, l.employee_id, l.name, l.position || null, l.base, l.commission, l.bonus, l.deduction, l.net]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true, run_id: runId, total, lines: merged.length });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.post('/api/payroll/:id/approve', requireCap('users.manage'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM payroll_runs WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const run = rows[0];
+    if (!run) throw Object.assign(new Error('not_found'), { status: 404 });
+    if (run.status !== 'draft') throw Object.assign(new Error('already_approved'), { status: 400 });
+    const commissions = await client.query('SELECT coalesce(sum(commission),0)::float8 AS c FROM payroll_lines WHERE run_id = $1', [run.id]);
+    const total = num(run.total);
+    await db.accounting.postJournal(client, {
+      date: `${run.period}-28`, memo: `مسير رواتب ${run.period}`, source: 'payroll', ref: run.period,
+      userId: req.user.id,
+      lines: [
+        { code: '5300', debit: total, memo: 'رواتب وأجور' },
+        { code: '2300', credit: total, memo: 'رواتب مستحقة' }
+      ]
+    });
+    await client.query(`UPDATE payroll_runs SET status = 'approved', approved_at = now() WHERE id = $1`, [run.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true, total, commissions: num(commissions.rows[0].c) });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.post('/api/payroll/:id/pay', requireCap('users.manage'), wrap(async (req, res) => {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM payroll_runs WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const run = rows[0];
+    if (!run) throw Object.assign(new Error('not_found'), { status: 404 });
+    if (run.status !== 'approved') throw Object.assign(new Error('not_approved'), { status: 400 });
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `صرف رواتب ${run.period}`, source: 'payroll_payment', ref: run.period,
+      userId: req.user.id,
+      lines: [
+        { code: '2300', debit: num(run.total), memo: 'رواتب مستحقة' },
+        { code: '1100', credit: num(run.total), memo: 'صرف نقدي' }
+      ]
+    });
+    await client.query(`UPDATE payroll_runs SET status = 'paid', paid_at = now() WHERE id = $1`, [run.id]);
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 /* ---------------- accounting ---------------- */
 
 const dateBounds = (from, to, col = 'e.entry_date') => {
