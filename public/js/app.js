@@ -450,8 +450,23 @@
           <a class="btn ghost" href="/app/users" style="justify-content:flex-start"><i class="ti ti-shield-lock"></i>4. ${t('stepUsers')}</a>
         </div>
       </div>` : '';
+    const quick = [
+      { href: '/app/pos', icon: 'ti-device-desktop', label: t('pos'), cap: 'pos.use' },
+      { href: '/app/sales', icon: 'ti-file-invoice', label: t('sales'), cap: 'sales.read' },
+      { href: '/app/products', icon: 'ti-package', label: t('products'), cap: 'products.read' },
+      { href: '/app/inventory', icon: 'ti-stack-2', label: t('inventory'), cap: 'inventory.read' },
+      { href: '/app/accounting', icon: 'ti-scale', label: t('accounting'), cap: 'accounting.read' },
+      { href: '/app/receivables', icon: 'ti-wallet', label: t('receivables'), cap: 'customers.read' },
+      { href: '/app/orders', icon: 'ti-shopping-bag', label: t('storeOrders'), cap: 'sales.read' },
+      { href: '/app/payroll', icon: 'ti-cash-register', label: t('payroll'), cap: 'users.manage' }
+    ].filter((q) => can(q.cap));
+    const quickCard = `<div class="card"><h3><i class="ti ti-bolt"></i>${t('quickActions')}</h3>
+      <div class="grid g4" style="gap:8px">
+        ${quick.map((q) => `<a class="btn ghost sm" href="${q.href}" style="justify-content:flex-start;gap:7px"><i class="ti ${q.icon}"></i>${q.label}</a>`).join('')}
+      </div></div>`;
     const html = `
       ${onboard}
+      ${quickCard}
       <div class="grid g4">
         ${statCard(t('today'), money(d.totals.today), cur())}
         ${statCard(t('last30'), money(d.totals.period), cur())}
