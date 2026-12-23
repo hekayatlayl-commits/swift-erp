@@ -1992,6 +1992,70 @@ app.get('/:lang(ar|en)', wrap(async (req, res) => {
   res.type('html').send(site.page(lang, settings));
 }));
 
+/* ---------------- receivables & collections ---------------- */
+
+app.get('/api/receivables', requireCap('customers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT c.id, c.name, c.phone, c.balance::float8,
+       (SELECT count(*)::int FROM sales s WHERE s.customer_id = c.id AND s.status = 'completed') AS invoices,
+       (SELECT max(p.created_at) FROM customer_payments p WHERE p.customer_id = c.id) AS last_payment,
+       (SELECT coalesce(sum(p.amount),0)::float8 FROM customer_payments p WHERE p.customer_id = c.id) AS paid_total
+     FROM customers c
+     WHERE c.balance > 0.004
+     ORDER BY c.balance DESC`
+  );
+  const totals = {
+    due: round2(rows.reduce((x, r) => x + r.balance, 0)),
+    customers: rows.length,
+    paid: round2(rows.reduce((x, r) => x + r.paid_total, 0))
+  };
+  res.json({ customers: rows, totals });
+}));
+
+app.get('/api/receivables/payments', requireCap('customers.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT p.*, c.name AS customer_name, u.name AS user_name
+     FROM customer_payments p LEFT JOIN customers c ON c.id = p.customer_id
+     LEFT JOIN users u ON u.id = p.user_id
+     ORDER BY p.id DESC LIMIT 100`
+  );
+  res.json({ payments: rows });
+}));
+
+app.post('/api/receivables/:id/pay', requireCap('customers.write'), wrap(async (req, res) => {
+  const amount = round2(num(req.body.amount));
+  if (!(amount > 0)) return res.status(400).json({ error: 'amount_required' });
+  const method = req.body.method === 'card' ? 'card' : 'cash';
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT id, name, balance::float8 FROM customers WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const customer = rows[0];
+    if (!customer) throw Object.assign(new Error('not_found'), { status: 404 });
+    if (amount > customer.balance + 0.004) throw Object.assign(new Error('amount_exceeds_balance'), { status: 400 });
+    await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [amount, customer.id]);
+    const payment = await client.query(
+      'INSERT INTO customer_payments (customer_id, amount, method, note, user_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [customer.id, amount, method, req.body.note || null, req.user.id]
+    );
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `تحصيل من ${customer.name}`, source: 'collection', ref: String(payment.rows[0].id),
+      userId: req.user.id,
+      lines: [
+        { code: method === 'card' ? '1110' : '1100', debit: amount, memo: 'تحصيل' },
+        { code: '1200', credit: amount, memo: customer.name }
+      ]
+    });
+    await client.query('COMMIT');
+    res.json({ payment: payment.rows[0], balance: round2(customer.balance - amount) });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 /* ---------------- store orders ---------------- */
 
 app.get('/api/orders', requireCap('sales.read'), wrap(async (req, res) => {

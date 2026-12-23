@@ -19,7 +19,7 @@
       noData: 'لا توجد بيانات بعد', emptyCart: 'السلة فارغة', addToCart: 'اضغط على منتج لإضافته', checkout: 'إتمام البيع',
       clear: 'تفريغ', customer: 'العميل', walkIn: 'عميل نقدي', pay: 'دفع', print: 'طباعة', view: 'عرض',
       role: 'الصلاحية', active: 'مفعل', inactive: 'موقوف', password: 'كلمة المرور', addUser: 'إضافة مستخدم',
-      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
+      store: 'المتجر', storeOrders: 'طلبات المتجر', orderNew: 'جديد', orderPreparing: 'بيتجهز', orderDelivered: 'اتسلّم', orderCancelled: 'ملغي', receivables: 'التحصيل والمديونيات', outstanding: 'إجمالي المديونية', collect: 'تحصيل', collected: 'المحصّل', paymentsHistory: 'سجل التحصيلات', lastPayment: 'آخر تحصيل', amountExceeds: 'المبلغ أكبر من المديونية', accounting: 'المحاسبة', trialBalance: 'ميزان المراجعة', incomeStatement: 'قائمة الدخل', balanceSheet: 'الميزانية العمومية', chartOfAccounts: 'دليل الحسابات', journal: 'القيود اليومية', debit: 'مدين', credit: 'دائن', account: 'الحساب', code: 'الكود', totalAssets: 'إجمالي الأصول', retainedEarnings: 'أرباح محتجزة', manualEntry: 'قيد يدوي', payroll: 'مسير الرواتب', periodLabel: 'الفترة', base: 'الراتب', commission: 'العمولة', bonus: 'إضافات', deduction: 'خصومات', netPay: 'الصافي', generate: 'إنشاء المسير', approvePayroll: 'اعتماد المسير', payPayroll: 'تم الصرف', draft: 'مسودة', approved: 'معتمد', paid: 'مصروف', payrollNote: 'العمولة بتتحسب أوتوماتيك من مبيعات الموظف في الشهر.', taxReports: 'التقارير الضريبية', outputVat: 'ضريبة المبيعات', inputVat: 'ضريبة المشتريات', vatDue: 'الصافي المستحق للمصلحة', taxableSales: 'مبيعات خاضعة للضريبة', taxablePurchases: 'مشتريات خاضعة للضريبة', month: 'الشهر', vatNote: 'محسوبة من فواتير البيع وأوامر الشراء المستلمة في الفترة.', brand: 'اسم البراند', brandAr: 'اسم البراند بالعربي', currency: 'العملة', currencySymbol: 'رمز العملة',
       taxRate: 'نسبة الضريبة %', supportPhone: 'تليفون الدعم', supportEmail: 'إيميل الدعم', receiptFooter: 'تذييل الفاتورة',
       saved: 'تم الحفظ', settingsNote: 'الاسم هنا يظهر على الموقع واللوجو وعنوان الصفحة والفواتير.',
       newPurchase: 'أمر شراء', supplier: 'المورد', receive: 'استلام', addItem: 'إضافة صنف', purchaseTotal: 'إجمالي الشراء',
@@ -49,7 +49,7 @@
       noData: 'No data yet', emptyCart: 'Cart is empty', addToCart: 'Tap a product to add it', checkout: 'Checkout',
       clear: 'Clear', customer: 'Customer', walkIn: 'Walk-in customer', pay: 'Pay', print: 'Print', view: 'View',
       role: 'Role', active: 'Active', inactive: 'Disabled', password: 'Password', addUser: 'Add user',
-      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
+      store: 'Store', storeOrders: 'Store orders', orderNew: 'New', orderPreparing: 'Preparing', orderDelivered: 'Delivered', orderCancelled: 'Cancelled', receivables: 'Receivables', outstanding: 'Total outstanding', collect: 'Collect', collected: 'Collected', paymentsHistory: 'Collections history', lastPayment: 'Last payment', amountExceeds: 'Amount is more than the balance', accounting: 'Accounting', trialBalance: 'Trial balance', incomeStatement: 'Income statement', balanceSheet: 'Balance sheet', chartOfAccounts: 'Chart of accounts', journal: 'Journal entries', debit: 'Debit', credit: 'Credit', account: 'Account', code: 'Code', totalAssets: 'Total assets', retainedEarnings: 'Retained earnings', manualEntry: 'Manual entry', payroll: 'Payroll', periodLabel: 'Period', base: 'Base salary', commission: 'Commission', bonus: 'Bonus', deduction: 'Deductions', netPay: 'Net', generate: 'Generate run', approvePayroll: 'Approve run', payPayroll: 'Mark paid', draft: 'Draft', approved: 'Approved', paid: 'Paid', payrollNote: 'Commission is calculated automatically from the employee sales in the month.', taxReports: 'Tax reports', outputVat: 'Output VAT', inputVat: 'Input VAT', vatDue: 'Net VAT due', taxableSales: 'Taxable sales', taxablePurchases: 'Taxable purchases', month: 'Month', vatNote: 'Calculated from sales invoices and received purchase orders in the period.', brand: 'Brand name', brandAr: 'Brand name (Arabic)', currency: 'Currency', currencySymbol: 'Currency symbol',
       taxRate: 'Tax rate %', supportPhone: 'Support phone', supportEmail: 'Support email', receiptFooter: 'Receipt footer',
       saved: 'Saved', settingsNote: 'This name shows on the website, logo, page title and invoices.',
       newPurchase: 'New purchase', supplier: 'Supplier', receive: 'Receive', addItem: 'Add item', purchaseTotal: 'Purchase total',
@@ -218,6 +218,7 @@
     { key: 'purchases', path: '/app/purchases', icon: 'ti-truck-delivery', cap: 'purchases.read', group: 'stock' },
     { key: 'branches', path: '/app/branches', icon: 'ti-building-warehouse', cap: 'inventory.read', group: 'stock' },
     { key: 'customers', path: '/app/customers', icon: 'ti-users', cap: 'customers.read', group: 'people' },
+    { key: 'receivables', path: '/app/receivables', icon: 'ti-wallet', cap: 'customers.read', group: 'people' },
     { key: 'suppliers', path: '/app/suppliers', icon: 'ti-building-store', cap: 'suppliers.read', group: 'people' },
     { key: 'reports', path: '/app/reports', icon: 'ti-chart-histogram', cap: 'reports.read', group: 'money' },
     { key: 'financials', path: '/app/financials', icon: 'ti-report-analytics', cap: 'reports.read', group: 'money' },
@@ -3734,6 +3735,74 @@
     };
   }
 
+
+  /* ---------- receivables ---------- */
+  async function viewReceivables() {
+    const [d, p] = await Promise.all([api('/api/receivables'), api('/api/receivables/payments')]);
+    const rows = (d.customers || []).map((c) => `<tr>
+        <td><strong>${esc(c.name)}</strong><div class="muted" style="font-size:11px">${esc(c.phone || '')}</div></td>
+        <td class="num">${c.invoices}</td>
+        <td class="num">${money(c.paid_total)}</td>
+        <td class="num"><b>${money(c.balance)}</b></td>
+        <td class="muted">${c.last_payment ? fmtDate(c.last_payment) : '—'}</td>
+        <td class="num"><button class="btn sm primary" data-pay="${c.id}" data-name="${esc(c.name)}" data-bal="${c.balance}">${t('collect')}</button></td>
+      </tr>`).join('');
+    const payRows = (p.payments || []).map((x) => `<tr>
+        <td>${esc(x.customer_name || '—')}</td>
+        <td class="num">${money(x.amount)}</td>
+        <td><span class="tag">${x.method === 'card' ? t('card') : t('cash')}</span></td>
+        <td class="muted">${fmtDate(x.created_at)}</td>
+        <td class="muted">${esc(x.user_name || '—')}</td>
+      </tr>`).join('');
+    const html = `
+      <div class="grid g3">
+        ${statCard(t('outstanding'), money(d.totals.due), cur(), 'warn')}
+        ${statCard(t('customers'), d.totals.customers, '')}
+        ${statCard(t('collected'), money(d.totals.paid), cur(), 'ok')}
+      </div>
+      <div class="card"><h3><i class="ti ti-wallet"></i>${t('receivables')}</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>${t('customer')}</th><th class="num">${t('invoicesCount')}</th><th class="num">${t('collected')}</th><th class="num">${t('balance')}</th><th>${t('lastPayment')}</th><th></th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="6" class="empty">${t('noData')}</td></tr>`}</tbody>
+        </table></div>
+      </div>
+      <div class="card"><h3><i class="ti ti-history"></i>${t('paymentsHistory')}</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>${t('customer')}</th><th class="num">${t('amount')}</th><th>${t('payment')}</th><th>${t('date')}</th><th>${t('users')}</th></tr></thead>
+          <tbody>${payRows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody>
+        </table></div>
+      </div>`;
+    return {
+      title: t('receivables'),
+      html,
+      bind: () => {
+        document.querySelectorAll('[data-pay]').forEach((b) => {
+          b.onclick = () => {
+            const bal = Number(b.dataset.bal || 0);
+            openModal(`<h2>${t('collect')} — ${b.dataset.name}</h2>
+              <div class="field"><label>${t('amount')}</label><input id="rcAmount" type="number" step="0.01" value="${bal}"></div>
+              <div class="field"><label>${t('payment')}</label><select id="rcMethod"><option value="cash">${t('cash')}</option><option value="card">${t('card')}</option></select></div>
+              <div class="field"><label>${t('note')}</label><input id="rcNote"></div>
+              <div class="row" style="margin-top:12px"><div class="spacer"></div>
+                <button class="btn ghost" data-close>${t('cancel')}</button>
+                <button class="btn primary" id="rcSave">${t('save')}</button></div>`);
+            document.getElementById('rcSave').onclick = async () => {
+              const amount = Number(document.getElementById('rcAmount').value || 0);
+              if (amount > bal + 0.004) { alert(t('amountExceeds')); return; }
+              try {
+                await api('/api/receivables/' + b.dataset.pay + '/pay', { method: 'POST', body: {
+                  amount, method: document.getElementById('rcMethod').value, note: document.getElementById('rcNote').value
+                } });
+                closeModal();
+                render();
+              } catch (err) { alert(errMsg(err)); }
+            };
+          };
+        });
+      }
+    };
+  }
+
   const ROUTES = [
     { path: '/app', key: 'dashboard', cap: 'reports.read', fn: viewDashboard },
     { path: '/app/pos', key: 'pos', cap: 'pos.use', fn: viewPOSV5 },
@@ -3754,6 +3823,7 @@
     { path: '/app/accounting', key: 'accounting', cap: 'accounting.read', fn: viewAccounting },
     { path: '/app/tax', key: 'tax', cap: 'reports.read', fn: viewTax },
     { path: '/app/customers', key: 'customers', cap: 'customers.read', fn: viewCustomersV3 },
+    { path: '/app/receivables', key: 'receivables', cap: 'customers.read', fn: viewReceivables },
     { path: '/app/suppliers', key: 'suppliers', cap: 'suppliers.read', fn: viewSuppliersV6 },
     { path: '/app/reports', key: 'reports', cap: 'reports.read', fn: viewReports },
     { path: '/app/users', key: 'users', cap: 'users.manage', fn: viewUsers },
