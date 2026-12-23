@@ -916,7 +916,7 @@
       try {
         await api('/api/sales/' + sale.id + '/return', {
           method: 'POST',
-          body: JSON.stringify({ items: picked, method: document.getElementById('retMethod').value, reason: document.getElementById('retReason').value })
+          body: { items: picked, method: document.getElementById('retMethod').value, reason: document.getElementById('retReason').value }
         });
         closeModal(); toast(t('saved')); render();
       } catch (err) { toast(errMsg(err), true); }
