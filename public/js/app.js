@@ -890,6 +890,39 @@
     document.getElementById('printRc').onclick = () => window.print();
   }
 
+  function showReturnForm(sale, items) {
+    const box = document.getElementById('modalBox');
+    const left = (it) => Math.max(0, Number(it.qty) - Number(it.returned_qty || 0));
+    const rows = items.map((it) => `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee)">
+        <span>${esc(it.name)}</span>
+        <span class="muted">${left(it)} / ${it.qty}</span>
+        <input type="number" min="0" max="${left(it)}" step="1" value="0" data-ret="${it.id}" style="width:76px" ${left(it) ? '' : 'disabled'}>
+      </div>`).join('');
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0"><i class="ti ti-arrow-back-up"></i>${t('returns')} — ${esc(sale.number)}</h3>
+        <button class="btn sm ghost" id="retClose"><i class="ti ti-x"></i></button></div>
+      <p class="muted">${t('items')}: ${items.length}</p>
+      <div>${rows}</div>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <select id="retMethod"><option value="cash">${t('cash')}</option><option value="card">${t('card')}</option></select>
+        <input id="retReason" placeholder="${t('description')}">
+      </div>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" id="retGo">${t('save')}</button></div>`;
+    document.getElementById('retClose').onclick = () => closeModal();
+    document.getElementById('retGo').onclick = async () => {
+      const picked = [...box.querySelectorAll('[data-ret]')]
+        .map((i) => ({ sale_item_id: Number(i.getAttribute('data-ret')), qty: Number(i.value) }))
+        .filter((x) => x.qty > 0);
+      if (!picked.length) return toast(t('noData'), true);
+      try {
+        await api('/api/sales/' + sale.id + '/return', {
+          method: 'POST',
+          body: JSON.stringify({ items: picked, method: document.getElementById('retMethod').value, reason: document.getElementById('retReason').value })
+        });
+        closeModal(); toast(t('saved')); render();
+      } catch (err) { toast(errMsg(err), true); }
+    };
+  }
+
   async function viewSales() {
     const list = await api('/api/sales');
     const rows = list.sales.map((s) => `<tr>
@@ -920,6 +953,12 @@
             showReceipt(out.sale, out.items);
             if (can('sales.write') && out.sale.status !== 'void') {
               const box = document.getElementById('modalBox');
+              const rbtn = document.createElement('button');
+              rbtn.className = 'btn';
+              rbtn.textContent = t('returns');
+              rbtn.style.marginInlineEnd = '8px';
+              rbtn.onclick = () => showReturnForm(out.sale, out.items);
+              box.querySelector('.row.end').prepend(rbtn);
               const btn = document.createElement('button');
               btn.className = 'btn danger';
               btn.textContent = t('void');
@@ -2000,15 +2039,21 @@
 
   /* ---- returns ---- */
   async function viewReturns() {
-    const list = await api('/api/sales');
+    const [list, rets] = await Promise.all([api('/api/sales'), api('/api/returns')]);
     const voids = list.sales.filter((x) => x.status === 'void');
-    const rows = voids.map((x) => `<tr><td class="num">${esc(x.number)}</td><td class="muted">${fmtDate(x.created_at)}</td>
+    const retRows = (rets.returns || []).map((r) => `<tr><td class="num">${esc(r.number)}</td>
+      <td class="num">${esc(r.sale_number)}</td><td class="muted">${fmtDate(r.created_at)}</td>
+      <td>${esc(r.customer_name || t('walkIn'))}</td><td class="num">${money(r.total)}</td>
+      <td>${esc(r.reason || '')}</td><td><span class="tag">${esc(r.method === 'card' ? t('card') : t('cash'))}</span></td></tr>`).join('');
+    const voidRows = voids.map((x) => `<tr><td class="num">${esc(x.number)}</td><td class="muted">${fmtDate(x.created_at)}</td>
       <td>${esc(x.customer_name || t('walkIn'))}</td><td class="num">${money(x.total)}</td>
       <td><span class="tag red">${t('void')}</span></td></tr>`).join('');
     const html = `<div class="card"><h3><i class="ti ti-arrow-back-up"></i>${t('returns')}</h3>
-      <p class="muted">${t('returns')}: ${t('sales')} → ${t('void')}</p>
+      <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('sales')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('description')}</th><th>${t('payment')}</th></tr></thead>
+      <tbody>${retRows || `<tr><td colspan="7" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>
+      <div class="card"><h3><i class="ti ti-ban"></i>${t('void')}</h3>
       <div class="tbl-wrap"><table><thead><tr><th>${t('invoiceNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('total')}</th><th>${t('statusCol')}</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
+      <tbody>${voidRows || `<tr><td colspan="5" class="empty">${t('noData')}</td></tr>`}</tbody></table></div></div>`;
     return { title: t('returns'), html };
   }
 

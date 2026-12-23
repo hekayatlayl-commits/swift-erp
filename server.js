@@ -761,6 +761,100 @@ app.post('/api/sales/:id/void', requireCap('sales.write'), wrap(async (req, res)
   }
 }));
 
+app.post('/api/sales/:id/return', requireCap('sales.write'), wrap(async (req, res) => {
+  const wanted = Array.isArray(req.body.items) ? req.body.items : [];
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM sales WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const sale = rows[0];
+    if (!sale) throw Object.assign(new Error('not_found'), { status: 404 });
+    if (sale.status === 'void') throw Object.assign(new Error('sale_voided'), { status: 400 });
+    const items = (await client.query('SELECT * FROM sale_items WHERE sale_id = $1 ORDER BY id', [sale.id])).rows;
+    const byId = new Map(items.map((it) => [Number(it.id), it]));
+    const prepared = [];
+    for (const w of wanted) {
+      const it = byId.get(num(w.sale_item_id));
+      if (!it) throw Object.assign(new Error('item_not_found'), { status: 400 });
+      const qty = num(w.qty);
+      if (qty <= 0) continue;
+      const left = round2(num(it.qty) - num(it.returned_qty));
+      if (qty > left) throw Object.assign(new Error('qty_exceeds'), { status: 400, detail: it.name });
+      prepared.push({ item: it, qty, total: round2(num(it.price) * qty), cost: round2(num(it.cost) * qty) });
+    }
+    if (!prepared.length) throw Object.assign(new Error('items_required'), { status: 400 });
+    const subtotal = round2(prepared.reduce((a, p) => a + p.total, 0));
+    const cogs = round2(prepared.reduce((a, p) => a + p.cost, 0));
+    const ratio = num(sale.subtotal) > 0 ? subtotal / num(sale.subtotal) : 0;
+    const discount = round2(num(sale.discount) * ratio);
+    const tax = round2(num(sale.tax) * ratio);
+    const total = round2(subtotal - discount + tax);
+    const method = ['cash', 'card'].includes(req.body.method) ? req.body.method : (sale.payment_method === 'card' ? 'card' : 'cash');
+    const seq = await client.query(`SELECT nextval('ret_no_seq') AS n`);
+    const number = `RET-${new Date().getFullYear().toString().slice(2)}-${String(seq.rows[0].n).padStart(5, '0')}`;
+    const ret = await client.query(
+      `INSERT INTO sale_returns (sale_id, number, subtotal, discount, tax, total, cogs, method, reason, user_id, branch_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [sale.id, number, subtotal, discount, tax, total, cogs, method, String(req.body.reason || '').slice(0, 300) || null, req.user.id, sale.branch_id]
+    );
+    for (const p of prepared) {
+      await client.query(
+        'INSERT INTO sale_return_items (return_id, sale_item_id, product_id, name, qty, price, cost, total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [ret.rows[0].id, p.item.id, p.item.product_id, p.item.name, p.qty, p.item.price, p.item.cost, p.total]
+      );
+      await client.query('UPDATE sale_items SET returned_qty = returned_qty + $1 WHERE id = $2', [p.qty, p.item.id]);
+      if (p.item.product_id) {
+        await client.query('UPDATE products SET qty = qty + $1 WHERE id = $2', [p.qty, p.item.product_id]);
+        if (sale.branch_id) {
+          await client.query(
+            `INSERT INTO branch_stock (branch_id, product_id, qty) VALUES ($1,$2,$3)
+             ON CONFLICT (branch_id, product_id) DO UPDATE SET qty = branch_stock.qty + $3`,
+            [sale.branch_id, p.item.product_id, p.qty]
+          );
+        }
+        await client.query(
+          `INSERT INTO inventory_movements (product_id, delta, type, ref, note, user_id) VALUES ($1,$2,'return',$3,'مرتجع',$4)`,
+          [p.item.product_id, p.qty, number, req.user.id]
+        );
+      }
+    }
+    await client.query('UPDATE sales SET returned_amount = returned_amount + $1 WHERE id = $2', [total, sale.id]);
+    if (sale.customer_id) {
+      const outstanding = round2(Math.max(0, num(sale.total) - num(sale.paid) - num(sale.returned_amount)));
+      const toBalance = Math.min(outstanding, total);
+      if (toBalance > 0) await client.query('UPDATE customers SET balance = balance - $1 WHERE id = $2', [toBalance, sale.customer_id]);
+    }
+    await db.accounting.postJournal(client, {
+      date: new Date(), memo: `مرتجع فاتورة ${sale.number}`, source: 'sale_return', ref: number,
+      branchId: sale.branch_id, userId: req.user.id,
+      lines: [
+        { code: '4100', debit: round2(subtotal - discount) },
+        { code: '2200', debit: tax },
+        { code: method === 'card' ? '1110' : '1100', credit: total },
+        { code: '1300', debit: cogs },
+        { code: '5100', credit: cogs }
+      ]
+    });
+    await client.query('COMMIT');
+    res.json({ ok: true, ret: ret.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+app.get('/api/returns', requireCap('sales.read'), wrap(async (req, res) => {
+  const { rows } = await db.pool.query(
+    `SELECT r.*, s.number AS sale_number, s.customer_id, c.name AS customer_name, u.name AS user_name
+     FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+     LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN users u ON u.id = r.user_id
+     ORDER BY r.created_at DESC LIMIT 200`
+  );
+  res.json({ returns: rows });
+}));
+
 /* ---------------- reports ---------------- */
 
 app.get('/api/reports/overview', requireCap('reports.read'), wrap(async (req, res) => {
