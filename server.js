@@ -2124,6 +2124,76 @@ app.get('/:lang(ar|en)', wrap(async (req, res) => {
   res.type('html').send(site.page(lang, settings));
 }));
 
+/* ---------------- attendance ---------------- */
+
+app.get('/api/attendance', requireCap('users.manage'), wrap(async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? req.query.month : new Date().toISOString().slice(0, 7);
+  const { rows } = await db.pool.query(
+    `SELECT a.id, a.employee_id, a.work_date, a.check_in, a.check_out, a.note,
+            e.name, e.position,
+            round(extract(epoch FROM (a.check_out - a.check_in)) / 3600.0, 2)::float8 AS hours
+     FROM attendance a JOIN employees e ON e.id = a.employee_id
+     WHERE to_char(a.work_date, 'YYYY-MM') = $1
+     ORDER BY a.work_date DESC, e.name`,
+    [month]
+  );
+  const { rows: summary } = await db.pool.query(
+    `SELECT e.id, e.name, e.position,
+            count(a.id)::int AS days,
+            coalesce(sum(round(extract(epoch FROM (a.check_out - a.check_in)) / 3600.0, 2)), 0)::float8 AS hours,
+            coalesce(sum(CASE WHEN a.note = 'تأخير' THEN 1 ELSE 0 END), 0)::int AS late_days
+     FROM employees e LEFT JOIN attendance a
+       ON a.employee_id = e.id AND to_char(a.work_date, 'YYYY-MM') = $1
+     WHERE e.active = true
+     GROUP BY e.id, e.name, e.position ORDER BY e.name`,
+    [month]
+  );
+  const { rows: today } = await db.pool.query(
+    `SELECT e.id AS employee_id, e.name, a.check_in, a.check_out
+     FROM employees e LEFT JOIN attendance a ON a.employee_id = e.id AND a.work_date = current_date
+     WHERE e.active = true ORDER BY e.name`
+  );
+  res.json({ month, rows, summary, today });
+}));
+
+app.post('/api/attendance/check-in', requireCap('users.manage'), wrap(async (req, res) => {
+  const employeeId = num(req.body.employee_id);
+  if (!employeeId) return res.status(400).json({ error: 'employee_required' });
+  const { rows } = await db.pool.query(
+    `INSERT INTO attendance (employee_id, work_date, check_in) VALUES ($1, current_date, now())
+     ON CONFLICT (employee_id, work_date) DO UPDATE SET check_in = coalesce(attendance.check_in, now())
+     RETURNING *`,
+    [employeeId]
+  );
+  res.json({ attendance: rows[0] });
+}));
+
+app.post('/api/attendance/check-out', requireCap('users.manage'), wrap(async (req, res) => {
+  const employeeId = num(req.body.employee_id);
+  if (!employeeId) return res.status(400).json({ error: 'employee_required' });
+  const { rows } = await db.pool.query(
+    `UPDATE attendance SET check_out = now() WHERE employee_id = $1 AND work_date = current_date RETURNING *`,
+    [employeeId]
+  );
+  if (!rows[0]) return res.status(400).json({ error: 'not_checked_in' });
+  res.json({ attendance: rows[0] });
+}));
+
+app.post('/api/attendance/manual', requireCap('users.manage'), wrap(async (req, res) => {
+  const employeeId = num(req.body.employee_id);
+  const day = req.body.work_date || null;
+  if (!employeeId || !day) return res.status(400).json({ error: 'invalid_fields' });
+  const { rows } = await db.pool.query(
+    `INSERT INTO attendance (employee_id, work_date, check_in, check_out, note)
+     VALUES ($1, $2::date, $3::timestamptz, $4::timestamptz, $5)
+     ON CONFLICT (employee_id, work_date) DO UPDATE
+       SET check_in = EXCLUDED.check_in, check_out = EXCLUDED.check_out, note = EXCLUDED.note
+     RETURNING *`,
+    [employeeId, day, req.body.check_in || null, req.body.check_out || null, req.body.note || null]
+  );
+  res.json({ attendance: rows[0] });
+}));
+
 /* ---------------- supplier payments ---------------- */
 
 app.get('/api/payables', requireCap('suppliers.read'), wrap(async (req, res) => {
