@@ -35,6 +35,17 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// HTML pages must never be served from a stale browser cache: a visitor has to
+// see the same page the server renders right now
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/api') && !/\.[a-z0-9]+$/i.test(req.path)) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+  }
+  next();
+});
+
 const COOKIE = 'sw_sid';
 
 function parseCookies(req) {
