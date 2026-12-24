@@ -8,6 +8,7 @@ const site = require('./lib/site');
 const store = require('./lib/store');
 
 const app = express();
+const bootState = { phase: 'starting' };
 app.set('trust proxy', 1);
 app.use(compression());
 app.use(express.json({ limit: '2mb' }));
@@ -25,6 +26,13 @@ app.use((req, res, next) => {
     }
   } catch (e) { /* ignore */ }
   db.asTenant(tenant, () => next());
+});
+
+app.use('/api', (req, res, next) => {
+  if (bootState.phase === 'starting' && !req.path.startsWith('/version')) {
+    return res.status(503).json({ error: 'starting' });
+  }
+  next();
 });
 
 const COOKIE = 'sw_sid';
@@ -2904,14 +2912,41 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
-const boot = async (attempt = 0) => {
-  try {
-    await db.init();
-    app.listen(PORT, () => console.log(`listening on ${PORT}`));
-  } catch (err) {
-    console.error('db init failed', err.message);
-    if (attempt < 10) setTimeout(() => boot(attempt + 1), 3000);
-    else app.listen(PORT, () => console.log(`listening without db on ${PORT}`));
+
+process.on('unhandledRejection', (err) => {
+  console.error('[unhandledRejection]', err && (err.stack || err.message || err));
+});
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err && (err.stack || err.message || err));
+});
+
+app.get('/healthz', (req, res) => {
+  const mem = process.memoryUsage();
+  res.json({
+    ok: true,
+    uptime: Math.round(process.uptime()),
+    started: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    rssMb: Math.round(mem.rss / 1048576),
+    heapMb: Math.round(mem.heapUsed / 1048576),
+    ready: bootState.phase
+  });
+});
+
+// open the port first: on a cold start the proxy answers from us instead of
+// timing out while the schema is being prepared
+const initOnce = async () => {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      await db.init();
+      bootState.phase = 'ready';
+      return;
+    } catch (err) {
+      console.error('db init failed', err.message);
+      await new Promise((r) => setTimeout(r, 3000));
+    }
   }
+  bootState.phase = 'degraded';
 };
-boot();
+
+app.listen(PORT, () => console.log(`listening on ${PORT}`));
+initOnce();
